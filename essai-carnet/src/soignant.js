@@ -10,6 +10,25 @@ import { VERSION_APPLI, ech, ic } from './affichage.js';
 
 // Gardé en mémoire le temps de la page seulement, pour ne pas tout retaper après une erreur.
 const ui = { saisie: {}, medicaments: [], transmission: null, erreur: '', ouverts: new Set(['coeur']) };
+
+// Version 30 : brouillon dans l'onglet (sessionStorage). Une page rechargée ou un « retour » par erreur ne fait plus
+// tout retaper ; l'onglet fermé, il disparaît : rien ne reste sur un ordinateur partagé du service.
+const CLE_BROUILLON = 'carnet-soignant-brouillon';
+function lireBrouillon() {
+  try {
+    const b = JSON.parse(sessionStorage.getItem(CLE_BROUILLON) ?? 'null');
+    if (b && typeof b.saisie === 'object' && Array.isArray(b.medicaments)) {
+      ui.saisie = b.saisie;
+      ui.medicaments = b.medicaments.map((m) => ({ ...medicamentVide(), ...m, moments: { ...(m.moments ?? {}) } }));
+    }
+  } catch { /* brouillon illisible ou stockage refusé : page vide */ }
+}
+function garderBrouillon() {
+  try { sessionStorage.setItem(CLE_BROUILLON, JSON.stringify({ saisie: ui.saisie, medicaments: ui.medicaments })); } catch { /* stockage refusé : rien de gardé */ }
+}
+function oublierBrouillon() {
+  try { sessionStorage.removeItem(CLE_BROUILLON); } catch { /* rien */ }
+}
 const aujourdhui = () => versIso();
 const adresseDuCarnet = () => new URL('./', location.href).href;
 
@@ -79,7 +98,7 @@ function rendre() {
     </header>
     <main class="page page-soignant">
       <h1 class="titre-page">Consignes pour le carnet d’un patient</h1>
-      <p class="sous-titre">Remplissez ce que vous voulez transmettre : une fiche entière à la sortie, ou seulement ce qui change ensuite. Rien n’est enregistré ni envoyé par cette page : les consignes passent de cet écran au téléphone du patient, par un code à scanner.</p>
+      <p class="sous-titre">Remplissez ce que vous voulez transmettre : une fiche entière à la sortie, ou seulement ce qui change ensuite. Rien n’est envoyé par cette page : les consignes passent de cet écran au téléphone du patient, par un code à scanner. Ce qui est tapé reste dans cet onglet jusqu’à sa fermeture, pour ne rien perdre si la page est rechargée.</p>
       ${blocResultat()}
       <form data-form="soignant" class="formulaire-soignant">
         <section class="carte">
@@ -128,9 +147,9 @@ document.addEventListener('click', (evenement) => {
   const cible = evenement.target.closest('[data-action]');
   if (!cible) return;
   const [action, a] = cible.dataset.action.split(':');
-  if (action === 'ajouter-med') { lireFormulaire(); ui.medicaments.push(medicamentVide()); rendre(); document.querySelector(`[name="m${ui.medicaments.length - 1}-nom"]`)?.focus(); }
-  else if (action === 'retirer-med') { lireFormulaire(); ui.medicaments.splice(Number(a), 1); rendre(); }
-  else if (action === 'effacer') { ui.saisie = {}; ui.medicaments = []; ui.transmission = null; ui.erreur = ''; rendre(); window.scrollTo(0, 0); }
+  if (action === 'ajouter-med') { lireFormulaire(); ui.medicaments.push(medicamentVide()); garderBrouillon(); rendre(); document.querySelector(`[name="m${ui.medicaments.length - 1}-nom"]`)?.focus(); }
+  else if (action === 'retirer-med') { lireFormulaire(); ui.medicaments.splice(Number(a), 1); garderBrouillon(); rendre(); }
+  else if (action === 'effacer') { ui.saisie = {}; ui.medicaments = []; ui.transmission = null; ui.erreur = ''; oublierBrouillon(); rendre(); window.scrollTo(0, 0); }
   else if (action === 'copier-lien') {
     navigator.clipboard.writeText(ui.transmission.lien).then(() => { cible.textContent = 'Lien copié'; }).catch(() => { document.querySelector('.lien-a-copier')?.select(); });
   }
@@ -140,6 +159,10 @@ document.addEventListener('click', (evenement) => {
 document.addEventListener('change', (evenement) => {
   // La ligne d'un médicament à arrêter se voit tout de suite.
   if (evenement.target.name?.endsWith('-arreter')) evenement.target.closest('.med-soignant')?.classList.toggle('a-arreter', evenement.target.checked);
+  if (evenement.target.closest('[data-form="soignant"]')) { lireFormulaire(); garderBrouillon(); }
+});
+document.addEventListener('input', (evenement) => {
+  if (evenement.target.closest('[data-form="soignant"]')) { lireFormulaire(); garderBrouillon(); }
 });
 
 document.addEventListener('toggle', (evenement) => {
@@ -165,4 +188,5 @@ document.addEventListener('submit', async (evenement) => {
   window.scrollTo(0, 0);
 });
 
+lireBrouillon();
 rendre();

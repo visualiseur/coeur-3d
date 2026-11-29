@@ -197,6 +197,8 @@ export const versionPrecedente = (m) => (m.historique?.length ? m.historique[m.h
 
 /** Pour comparer deux noms écrits différemment : « Furosémide  40 » et « furosemide 40 » sont le même. */
 export const nomCompare = (nom) => texte(nom).toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/\s+/g, ' ');
+/** Mêmes moments de prise, quel que soit le nombre de moments connus de chaque côté (version 30 : cinq au lieu de trois). */
+const memesMoments = (a, b) => MOMENTS.every((m) => Boolean(a?.[m.id]) === Boolean(b?.[m.id]));
 const doseComparee = (dose) => texte(dose).toLowerCase().replace(/\s+/g, '').replace(',', '.');
 
 /**
@@ -208,7 +210,7 @@ const doseComparee = (dose) => texte(dose).toLowerCase().replace(/\s+/g, '').rep
 function ligneDuCarnet(enCours, recu, cites) {
   const memeNom = enCours.filter((m) => !cites.has(m.id) && nomCompare(m.nom) === nomCompare(recu.nom));
   return memeNom.find((m) => doseComparee(m.dose) === doseComparee(recu.dose))
-    ?? memeNom.find((m) => JSON.stringify(m.moments) === JSON.stringify(recu.moments))
+    ?? memeNom.find((m) => memesMoments(m.moments, recu.moments))
     ?? (memeNom.length === 1 ? memeNom[0] : null);
 }
 
@@ -228,7 +230,7 @@ export function comparerMedicaments(etat, recus) {
     if (recu.arreter) return { type: actuel ? 'arret' : 'arret-introuvable', recu, actuel };
     if (!actuel) return { type: 'nouveau', recu, actuel };
     const change = doseComparee(recu.dose) !== doseComparee(actuel.dose)
-      || JSON.stringify(recu.moments) !== JSON.stringify(actuel.moments)
+      || !memesMoments(recu.moments, actuel.moments)
       || (recu.aQuoiCaSert && recu.aQuoiCaSert !== actuel.aQuoiCaSert);
     return { type: change ? 'change' : 'inchange', recu, actuel };
   });
@@ -596,11 +598,23 @@ export function ajouterRendezVous(etat, saisie, maintenant) {
   return { ...etat, rendezVous };
 }
 
+/** Version 30 : un rendez-vous se corrige sans être retiré puis recréé. Il garde son identifiant et sa date de saisie. */
+export function modifierRendezVous(etat, id, saisie, maintenant) {
+  const actuel = etat.rendezVous.find((r) => r.id === id);
+  if (!actuel) throw new Error('Ce rendez-vous n’est plus dans le carnet.');
+  if (!estDateIso(saisie.date)) throw new Error('La date du rendez-vous est invalide.');
+  const rdv = { ...actuel, date: saisie.date, heure: texte(saisie.heure), avec: texte(saisie.avec), lieu: texte(saisie.lieu), modifieLe: texte(maintenant) };
+  const rendezVous = etat.rendezVous.map((r) => (r.id === id ? rdv : r)).sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure));
+  return { ...etat, rendezVous };
+}
+
 export function retirerRendezVous(etat, id) {
   return { ...etat, rendezVous: etat.rendezVous.filter((r) => r.id !== id) };
 }
 
 export const rendezVousAVenir = (etat, aujourdhui) => etat.rendezVous.filter((r) => r.date >= aujourdhui);
+/** Version 30 : les rendez-vous passés restent dans le carnet, le plus récent d'abord. */
+export const rendezVousPasses = (etat, aujourdhui) => etat.rendezVous.filter((r) => r.date < aujourdhui).reverse();
 
 // ---------- Sauvegarde : export et réimport ----------
 
@@ -664,6 +678,7 @@ export function valider(donnees) {
     if (!estObjet(r) || !texte(r.id) || !estDateIso(r.date)) throw new Error('Un rendez-vous est illisible.');
     const lu = { id: r.id, date: r.date, heure: texte(r.heure), avec: texte(r.avec), lieu: texte(r.lieu) };
     if (texte(r.saisiLe)) lu.saisiLe = texte(r.saisiLe); // version 28 ; absent des rendez-vous plus anciens
+    if (texte(r.modifieLe)) lu.modifieLe = texte(r.modifieLe); // version 30
     return lu;
   });
 

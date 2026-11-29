@@ -312,7 +312,23 @@ function etiquetteReevaluation(version) {
 function parole(idChamp) {
   const v = store.consigneCourante(etat, idChamp);
   if (!v) return '';
-  return `<div class="parole"><div class="texte">${ech(v.valeur)}</div><div class="origine">${origine(v)}</div>${etiquetteReevaluation(v)}</div>`;
+  return `<div class="parole"><div class="texte">${avecTelephones(v.valeur)}</div><div class="origine">${origine(v)}</div>${etiquetteReevaluation(v)}</div>`;
+}
+
+// Version 30 : un numéro de téléphone écrit dans un texte devient un lien d'appel (Urgence, contacts de la fiche).
+// Numéros français : 03 87 00 00 00, 03.87.00.00.00, 0387000000, +33 3 87 00 00 00. Rien d'autre n'est deviné.
+const MOTIF_TELEPHONE = /(?<![\d+])(?:\+33[\s.-]?(?:\(0\)[\s.-]?)?|0)[1-9](?:[\s.-]?\d{2}){4}(?!\d)/g;
+/** Les numéros trouvés dans un texte : [{ texte tel qu'écrit, numero à composer }]. */
+const telephonesDans = (t) => [...String(t ?? '').matchAll(MOTIF_TELEPHONE)].map((m) => ({ texte: m[0], numero: m[0].replace(/\(0\)/, '').replace(/[^\d+]/g, '') }));
+/** Le texte échappé, chaque numéro devenu un lien d'appel. */
+function avecTelephones(t) {
+  const brut = String(t ?? '');
+  let html = '', depuis = 0;
+  for (const m of brut.matchAll(MOTIF_TELEPHONE)) {
+    html += ech(brut.slice(depuis, m.index)) + `<a class="lien-appel" href="tel:${m[0].replace(/\(0\)/, '').replace(/[^\d+]/g, '')}">${ech(m[0])}</a>`;
+    depuis = m.index + m[0].length;
+  }
+  return html + ech(brut.slice(depuis));
 }
 
 const avecUnite = (champ, valeur) => (champ.unite ? `${ech(valeur)} ${champ.unite}` : ech(valeur));
@@ -335,6 +351,7 @@ function vueAujourdhui() {
   const meds = store.medicamentsEnCours(etat);
   const pesee = etat.poids.find((p) => p.date === jour);
   const aVenir = store.rendezVousAVenir(etat, jour);
+  const passes = store.rendezVousPasses(etat, jour); // version 30 : un rendez-vous passé ne disparaît plus
 
   const bandeau = `
     <section class="accueil">
@@ -402,16 +419,18 @@ function vueAujourdhui() {
     // La toucher la rouvre (pour décocher un médicament coché par erreur) ; « Replier » la referme.
     const ouvert = ui.momentsOuverts.has(`${jour}|${mo.id}`);
     if (duMoment.length > 1 && !resteACocher && !ouvert) {
-      return `<button class="prise fait moment-pris" data-action="ouvrir-moment:${mo.id}" aria-label="Médicaments du ${mo.libelle.toLowerCase()} : tous pris. Toucher pour revoir la liste.">
+      return `<button class="prise fait moment-pris" data-action="ouvrir-moment:${mo.id}" aria-label="Médicaments ${mo.du} : tous pris. Toucher pour revoir la liste.">
         <span class="case">${ic('coche', 18)}</span>
-        <span class="corps"><span class="nom">Médicaments du ${mo.libelle.toLowerCase()}</span><br><span class="dose">${duMoment.length} pris : ${ech(duMoment.map((m) => m.nom).join(', '))}</span></span>
+        <span class="corps"><span class="nom">Médicaments ${mo.du}</span><br><span class="dose">${duMoment.length} pris : ${ech(duMoment.map((m) => m.nom).join(', '))}</span></span>
         <span class="chevron">${ic('chevron', 16)}</span>
       </button>`;
     }
     const toutCoche = duMoment.length > 1 && resteACocher
-      ? `<button class="tout-pris" data-action="tout-pris:${mo.id}">${ic('coche', 15)} Tout le ${mo.libelle.toLowerCase()} est pris</button>`
+      ? (mo.tout ? `<button class="tout-pris" data-action="tout-pris:${mo.id}">${ic('coche', 15)} ${mo.tout}</button>` : '')
       : duMoment.length > 1 ? `<button class="lien-discret replier" data-action="replier-moment:${mo.id}">Replier</button>` : '';
-    return `<div class="moment-tete"><div class="moment">${mo.libelle}</div>${toutCoche}</div>${duMoment.map((m) => {
+    // Version 30 : « Si besoin » a ses cases comme les autres moments ; le carnet ne dit pas quand en prendre.
+    const aide = mo.id === 'besoin' ? '<p class="discret aide-moment">Cochez si vous en avez pris aujourd’hui.</p>' : '';
+    return `<div class="moment-tete"><div class="moment">${mo.libelle}</div>${toutCoche}</div>${aide}${duMoment.map((m) => {
       const fait = store.estPris(etat, jour, m.id, mo.id);
       return `<button class="prise${fait ? ' fait' : ''}" data-action="prise:${m.id}:${mo.id}" aria-pressed="${fait}">
         <span class="case">${ic('coche', 18)}</span>
@@ -429,12 +448,8 @@ function vueAujourdhui() {
   const carteRdv = `
     <section class="carte">
       <div class="carte-tete"><span class="pastille ambre">${ic('calendrier')}</span><h2>Mes rendez-vous</h2><button class="lien" data-action="ouvrir:rdv">Ajouter</button></div>
-      ${aVenir.length
-        ? `<ul class="liste">${aVenir.map((r) => `<li><div class="ligne"><div class="corps">
-             <div class="valeur">${ech(dateLongue(r.date))}${r.heure ? ` à ${ech(r.heure.replace(':', ' h '))}` : ''}</div>
-             <div class="libelle">${ech([r.avec, r.lieu].filter(Boolean).join(' · ')) || 'Sans précision'}</div>
-           </div><button class="bouton-rond" data-action="suppr-rdv:${r.id}" aria-label="Retirer le rendez-vous du ${dateCourte(r.date)}">${ic('croix', 18)}</button></div></li>`).join('')}</ul>`
-        : '<p class="vide">Aucun rendez-vous noté.</p>'}
+      ${aVenir.length ? `<ul class="liste">${aVenir.map(ligneRdv).join('')}</ul>` : '<p class="vide">Aucun rendez-vous à venir.</p>'}
+      ${passes.length ? `<details class="rdv-passes"><summary>Rendez-vous passés (${passes.length})</summary><ul class="liste">${passes.map(ligneRdv).join('')}</ul></details>` : ''}
     </section>`;
 
   const aRevoir = store.consignesAReevaluer(etat, jour);
@@ -802,7 +817,7 @@ function carteBoissons() {
   return `<section class="carte">
     <div class="carte-tete"><span class="pastille bleu">${ic('goutte')}</span><h2>Ma bouteille du jour</h2>${limite !== null ? '<button class="lien" data-action="ouvrir:consigne:boissons_limite">Modifier</button>' : ''}</div>
     ${corps}
-    ${limite === null ? '' : '<p class="discret" style="margin-top:8px">Les tailles de verre sont des tailles courantes : utilisez « Autre quantité » pour les vôtres. La bouteille repart pleine toute seule chaque matin.</p>'}
+    ${limite === null ? '' : '<p class="discret" style="margin-top:8px">Les tailles de verre sont des tailles courantes : utilisez « Autre quantité » pour les vôtres. La bouteille repart pleine toute seule chaque nuit, à minuit.</p>'}
   </section>`;
 }
 
@@ -1053,7 +1068,10 @@ function carteTheme(t, explication = '') {
     const renseignes = t.champs.filter((c) => store.consigneCourante(etat, c.id)).length;
     const lignes = t.champs.map((c) => {
       const v = store.consigneCourante(etat, c.id);
-      return `<li><button class="ligne" data-action="ouvrir:consigne:${c.id}">
+      // Un numéro de téléphone dans la ligne : un bouton « Appeler » à côté (un lien ne peut pas aller dans le bouton de la ligne).
+      const tel = v ? telephonesDans(v.valeur)[0] : null;
+      const appeler = tel ? `<a class="bouton-appel" href="tel:${tel.numero}" aria-label="Appeler le ${ech(tel.texte)} (${ech(c.libelle)})">${ic('telephone', 18)} Appeler</a>` : '';
+      return `<li${tel ? ' class="avec-appel"' : ''}>${appeler}<button class="ligne" data-action="ouvrir:consigne:${c.id}">
         <span class="corps">
           <span class="libelle">${ech(c.libelle)}</span><br>
           ${v
@@ -1229,14 +1247,15 @@ function svgCourbe() {
   if (!g) return '<p class="vide" style="padding:24px 0;text-align:center">Aucune pesée sur cette période.</p>';
   const droite = g.largeur - g.marge.droite;
   return `<svg class="courbe" viewBox="0 0 ${g.largeur} ${g.hauteur}" role="img" aria-label="Courbe des pesées">
-    <defs><linearGradient id="fondu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e6b6f" stop-opacity="0.22"/><stop offset="1" stop-color="#0e6b6f" stop-opacity="0"/></linearGradient></defs>
+    <defs><linearGradient id="fondu" x1="0" y1="0" x2="0" y2="1"><stop class="fondu-haut" offset="0"/><stop class="fondu-bas" offset="1"/></linearGradient></defs>
     ${g.graduations.map((t) => `<line class="grille" x1="${g.marge.gauche}" x2="${droite}" y1="${t.y}" y2="${t.y}"/><text class="axe" x="${g.marge.gauche - 8}" y="${t.y + 4}" text-anchor="end">${t.kg.toLocaleString('fr-FR')}</text>`).join('')}
     ${g.yReference !== null ? `<line class="reference" x1="${g.marge.gauche}" x2="${droite}" y1="${g.yReference}" y2="${g.yReference}"/>` : ''}
     ${g.points.length > 1 ? `<path d="${g.aire}" fill="url(#fondu)"/><path class="trace" d="${g.trace}"/>` : ''}
-    ${g.points.map((p) => `<circle class="point" cx="${p.x}" cy="${p.y}" r="${g.points.length > 45 ? 2 : 3.5}"><title>${dateCourte(p.date)} : ${nombre(p.kg)} kg</title></circle>`).join('')}
+    ${g.points.map((p) => `<circle class="point" cx="${p.x}" cy="${p.y}" r="${g.points.length > 45 ? 2 : 3.5}" data-lecture="${ech(`${dateCourte(p.date)} : ${nombre(p.kg)} kg`)}"><title>${dateCourte(p.date)} : ${nombre(p.kg)} kg</title></circle>`).join('')}
     <text class="axe" x="${g.marge.gauche}" y="${g.hauteur - 6}">${dateTresCourte(g.debut)}</text>
     <text class="axe" x="${droite}" y="${g.hauteur - 6}" text-anchor="end">${dateTresCourte(g.fin)}</text>
   </svg>
+  <p class="lecture-courbe" id="lecture-courbe" aria-live="polite">Touchez la courbe pour lire une pesée.</p>
   <div class="legende"><span><i></i>Mes pesées</span>${g.yReference !== null ? '<span><i class="ref"></i>Poids de référence écrit sur la fiche</span>' : ''}</div>`;
 }
 
@@ -1542,6 +1561,11 @@ function feuilleConsigne(id) {
 
 function feuilleMedicament(id) {
   const m = id ? etat.medicaments.find((x) => x.id === id) : null;
+  // Version 30 : « Écrit par » se choisit dans « Mes médecins », comme partout ailleurs depuis la version 17.
+  // Un nom tapé avant (sans médecin correspondant) est gardé tant qu'aucun médecin n'est touché.
+  const sf = ui.feuille?.saisie ?? {};
+  const medecinActuel = m?.ecritPar ? (etat.medecins ?? []).find((md) => store.signatureMedecin(md) === m.ecritPar) : null;
+  const ancienNom = m?.ecritPar && !medecinActuel ? m.ecritPar : '';
   return `<div class="feuille-tete"><h2>${m ? 'Modifier le médicament' : 'Ajouter un médicament'}</h2><button class="bouton-rond" data-action="fermer" aria-label="Fermer">${ic('croix', 18)}</button></div>
     <form data-form="medicament" data-id="${m?.id ?? ''}">
       <div class="deux">
@@ -1552,7 +1576,8 @@ function feuilleMedicament(id) {
         <div class="coches" style="margin-top:6px">${MOMENTS.map((mo) => `<label><input type="checkbox" name="moment-${mo.id}" ${m?.moments[mo.id] ? 'checked' : ''}>${mo.libelle}</label>`).join('')}</div>
       </div>
       <label class="champ">À quoi ça sert<small>La ligne écrite par le soignant, en français courant.</small><textarea name="aQuoiCaSert">${ech(m?.aQuoiCaSert)}</textarea></label>
-      <label class="champ">Écrit par<input type="text" name="ecritPar" value="${ech(m?.ecritPar)}" autocomplete="off"></label>
+      ${choixMedecin(sf.medecin ?? medecinActuel?.id ?? '', 'Écrit par')}
+      ${ancienNom ? `<p class="discret">Écrit par, noté avant : ${ech(ancienNom)}. Gardé si vous ne touchez aucun médecin.</p>` : ''}
       <div class="champ"><span style="font-size:0.9rem;font-weight:650;color:var(--encre-douce)">Photo de la boîte ou de l’ordonnance</span>
         <small style="font-weight:400;color:var(--encre-pale)">Rangée telle quelle sur cet appareil. Le carnet ne la lit pas.</small>
         <div class="bloc-photo" id="bloc-photo">${blocPhoto(ui.feuille?.photo !== undefined ? ui.feuille.photo : (m ? photos.get(m.id) : null))}</div>
@@ -1576,21 +1601,33 @@ function feuillePhoto(id) {
     <img class="photo-entiere" src="${photos.get(id) ?? ''}" alt="Photo du médicament">`;
 }
 
-function feuilleRdv() {
-  return `<div class="feuille-tete"><h2>Ajouter un rendez-vous</h2><button class="bouton-rond" data-action="fermer" aria-label="Fermer">${ic('croix', 18)}</button></div>
-    <form data-form="rdv">
+/** Une ligne de rendez-vous : la toucher l'ouvre pour la corriger (version 30) ; la croix la retire. */
+function ligneRdv(r) {
+  return `<li><div class="ligne"><button class="corps ligne-touchable" data-action="ouvrir:rdv:${r.id}" aria-label="Modifier le rendez-vous du ${dateCourte(r.date)}">
+      <span class="valeur">${ech(dateLongue(r.date))}${r.heure ? ` à ${ech(r.heure.replace(':', ' h '))}` : ''}</span><br>
+      <span class="libelle">${ech([r.avec, r.lieu].filter(Boolean).join(' · ')) || 'Sans précision'}</span>
+    </button><button class="bouton-rond" data-action="suppr-rdv:${r.id}" aria-label="Retirer le rendez-vous du ${dateCourte(r.date)}">${ic('croix', 18)}</button></div></li>`;
+}
+
+function feuilleRdv(id) {
+  // Version 30 : un rendez-vous se corrige ; une date passée est acceptée (noter après coup un rendez-vous déjà eu).
+  const r = id ? etat.rendezVous.find((x) => x.id === id) : null;
+  const [h, mn] = (r?.heure ?? '').split(':');
+  const choisi = (valeur, attendu) => (valeur === attendu ? ' selected' : '');
+  return `<div class="feuille-tete"><h2>${r ? 'Modifier le rendez-vous' : 'Ajouter un rendez-vous'}</h2><button class="bouton-rond" data-action="fermer" aria-label="Fermer">${ic('croix', 18)}</button></div>
+    <form data-form="rdv" data-id="${ech(r?.id ?? '')}">
       <div class="deux">
-        <label class="champ">Date<input type="date" name="date" min="${aujourdhui()}" required></label>
+        <label class="champ">Date<input type="date" name="date" value="${ech(r?.date)}" required></label>
         <div class="champ"><span>Heure</span>
           <!-- Deux listes plutôt que l'horloge du téléphone : sur certains écrans son cadran est petit et son bouton sort du cadre. -->
           <span class="heure-minutes">
-            <select name="heureH" aria-label="Heure"><option value="">—</option>${Array.from({ length: 24 }, (_, h) => `<option value="${String(h).padStart(2, '0')}">${h} h</option>`).join('')}</select>
-            <select name="heureM" aria-label="Minutes">${['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55'].map((m) => `<option value="${m}">${m}</option>`).join('')}</select>
+            <select name="heureH" aria-label="Heure"><option value="">—</option>${Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map((v) => `<option value="${v}"${choisi(h, v)}>${Number(v)} h</option>`).join('')}</select>
+            <select name="heureM" aria-label="Minutes">${[...new Set(['00', '05', '10', '15', '20', '25', '30', '35', '40', '45', '50', '55', ...(mn ? [mn] : [])])].sort().map((v) => `<option value="${v}"${choisi(mn, v)}>${v}</option>`).join('')}</select>
           </span>
         </div>
       </div>
-      <label class="champ">Avec<input type="text" name="avec" placeholder="Cardiologue" autocomplete="off"></label>
-      <label class="champ">Lieu<input type="text" name="lieu" autocomplete="off"></label>
+      <label class="champ">Avec<input type="text" name="avec" value="${ech(r?.avec)}" placeholder="Cardiologue" autocomplete="off"></label>
+      <label class="champ">Lieu<input type="text" name="lieu" value="${ech(r?.lieu)}" autocomplete="off"></label>
       ${ui.erreur ? `<p class="erreur">${ech(ui.erreur)}</p>` : ''}
       <button class="bouton large" type="submit">Enregistrer</button>
     </form>`;
@@ -1607,11 +1644,11 @@ function feuilleUrgence() {
       <a class="urgence-numero" href="tel:112" style="background:var(--primaire-fonce)">${ic('telephone', 28)}<div><strong>112</strong><br><span>Numéro d’urgence européen</span></div></a>
       <section class="carte">
         <div class="carte-tete"><span class="pastille ambre">${ic('telephone')}</span><h2>Mon service</h2></div>
-        ${service ? `<div class="valeur" style="font-weight:700;font-size:1.2rem">${ech(service.valeur)}</div>` : '<p class="vide">Numéro du service non renseigné sur la fiche.</p>'}
+        ${service ? `<div class="valeur" style="font-weight:700;font-size:1.2rem">${avecTelephones(service.valeur)}</div>` : '<p class="vide">Numéro du service non renseigné sur la fiche.</p>'}
       </section>
       ${choc || chocs ? `<section class="carte"><div class="carte-tete"><span class="pastille corail">${ic('dispositif')}</span><h2>Défibrillateur : ce que le centre de suivi a écrit</h2></div>
         <div class="bloc">${choc ? `<div><p class="libelle discret">Un choc, sans malaise</p>${choc}</div>` : ''}${chocs ? `<div><p class="libelle discret">Plusieurs chocs</p>${chocs}</div>` : ''}</div>
-        ${centre ? `<p class="discret" style="margin-top:10px">Centre de suivi : ${ech(centre.valeur)}</p>` : ''}</section>` : ''}
+        ${centre ? `<p class="discret" style="margin-top:10px">Centre de suivi : ${avecTelephones(centre.valeur)}</p>` : ''}</section>` : ''}
       <p class="mention">Le carnet ne juge pas de l’urgence. Dans le doute, appelez.</p>
     </div>`;
 }
@@ -1686,7 +1723,7 @@ function feuille() {
   const contenu = type === 'consigne' ? feuilleConsigne(arg)
     : type === 'medicament' ? feuilleMedicament(arg)
     : type === 'fiche-recue' ? feuilleFicheRecue(arg)
-    : type === 'rdv' ? feuilleRdv()
+    : type === 'rdv' ? feuilleRdv(arg)
     : type === 'photo' ? feuillePhoto(arg)
     : type === 'aliment' ? feuilleAliment(arg)
     : type === 'reception' ? feuilleReception(ui.feuille)
@@ -1872,7 +1909,21 @@ function telecharger(nom, contenu) {
 
 // ---------- Gestes ----------
 
+/** Version 30 : toucher la courbe montre la pesée la plus proche du doigt (avant, seulement au survol de la souris). */
+function lireCourbe(svg, evenement) {
+  const points = [...svg.querySelectorAll('.point')];
+  if (!points.length) return;
+  const cadre = svg.getBoundingClientRect();
+  const x = ((evenement.clientX - cadre.left) / cadre.width) * svg.viewBox.baseVal.width;
+  const proche = points.reduce((a, b) => (Math.abs(b.cx.baseVal.value - x) < Math.abs(a.cx.baseVal.value - x) ? b : a));
+  points.forEach((p) => p.classList.toggle('choisi', p === proche));
+  const lecture = document.getElementById('lecture-courbe');
+  if (lecture) { lecture.textContent = proche.dataset.lecture; lecture.classList.add('lue'); }
+}
+
 document.addEventListener('click', (evenement) => {
+  const courbe = evenement.target.closest('svg.courbe');
+  if (courbe) { lireCourbe(courbe, evenement); return; }
   const voile = evenement.target.closest('[data-voile]');
   if (voile && evenement.target === voile) { fermerFeuille(); return; }
 
@@ -1907,7 +1958,14 @@ document.addEventListener('click', (evenement) => {
       if (formulaire.dataset.form === 'remplir') sauverBrouillon(saisie); else if (ui.feuille) ui.feuille.saisie = saisie;
       ui.erreur = '';
     } catch (e) { ui.erreur = e.message; }
-    rendre({ garderSaisie: Boolean(ui.erreur) });
+    // Version 30 : tout ce qui était tapé reste (nom du médicament, dose…), puis le nouveau médecin est choisi.
+    rendre({ garderSaisie: true });
+    if (!ui.erreur) {
+      const nouveau = etat.medecins[etat.medecins.length - 1].id;
+      const cible = document.querySelector(`form[data-form="${formulaire.dataset.form}"] input[name="medecin"][value="${CSS.escape(nouveau)}"]`);
+      if (cible) cible.checked = true;
+      document.querySelectorAll(`form[data-form="${formulaire.dataset.form}"] [name="nouveauNom"], form[data-form="${formulaire.dataset.form}"] [name="nouvelleFonction"]`).forEach((c) => { c.value = ''; });
+    }
   }
   else if (action === 'ajouter-ligne-med' || action === 'retirer-ligne-med') {
     const formulaire = cible.closest('form');
@@ -1924,7 +1982,10 @@ document.addEventListener('click', (evenement) => {
   else if (action === 'abandonner-brouillon') { if (confirm('Abandonner cette fiche commencée ? Ce qui a été tapé et pas enregistré sera perdu.')) { effacerBrouillon(); aller('fiche'); } }
   else if (action === 'retirer-seance') { if (confirm('Retirer cette note ?')) tenter(() => store.retirerSeance(etat, a), { fermer: false }); }
   else if (action === 'vider-boissons') { if (confirm('Remettre la bouteille à plein ? Les boissons notées aujourd’hui seront effacées.')) tenter(() => store.viderBoissons(etat, jour), { fermer: false }); }
-  else if (action === 'retirer-boisson') tenter(() => store.retirerBoisson(etat, jour, a), { fermer: false });
+  else if (action === 'retirer-boisson') {
+    // Version 30 : un doigt qui glisse ne retire plus une boisson sans le dire.
+    if (confirm(`${cible.getAttribute('aria-label') ?? 'Retirer cette boisson'} ?`)) tenter(() => store.retirerBoisson(etat, jour, a), { fermer: false });
+  }
   else if (action === 'portion') {
     const bloc = cible.closest('[data-calcul]');
     bloc.querySelector('[data-entree="portion"]').value = a;
@@ -2100,11 +2161,18 @@ document.addEventListener('submit', (evenement) => {
       rendre();
     }
   }
-  else if (type === 'rdv') tenter(() => store.ajouterRendezVous(etat, { ...s, heure: s.heureH ? `${s.heureH}:${s.heureM || '00'}` : '' }, maintenant()));
+  else if (type === 'rdv') {
+    const saisie = { ...s, heure: s.heureH ? `${s.heureH}:${s.heureM || '00'}` : '' };
+    tenter(() => (id ? store.modifierRendezVous(etat, id, saisie, maintenant()) : store.ajouterRendezVous(etat, saisie, maintenant())));
+  }
   else if (type === 'medicament') {
-    const saisie = { ...s, moments: Object.fromEntries(MOMENTS.map((m) => [m.id, s[`moment-${m.id}`] === 'on'])) };
     const photo = ui.feuille?.photo; // undefined : inchangée ; null : retirée ; texte : nouvelle image
-    tenter(() => (id ? store.modifierMedicament(etat, id, saisie, maintenant()) : store.ajouterMedicament(etat, saisie, maintenant())));
+    const actuel = id ? etat.medicaments.find((x) => x.id === id) : null;
+    tenter(() => {
+      const ecritPar = auteurDepuis(s) || (s.medecin ? '' : actuel?.ecritPar ?? '');
+      const saisie = { ...s, ecritPar, moments: Object.fromEntries(MOMENTS.map((m) => [m.id, s[`moment-${m.id}`] === 'on'])) };
+      return id ? store.modifierMedicament(etat, id, saisie, maintenant()) : store.ajouterMedicament(etat, saisie, maintenant());
+    });
     if (!ui.erreur && photo !== undefined) rangerPhoto(id || etat.medicaments[etat.medicaments.length - 1].id, photo);
   }
 });

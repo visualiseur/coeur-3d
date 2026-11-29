@@ -139,10 +139,17 @@ h1, h2, h3, p { margin: 0; }
 
 .courbe { width: 100%; height: auto; display: block; }
 .courbe .grille { stroke: var(--trait); stroke-width: 1; }
-.courbe .axe { fill: var(--encre-pale); font-size: 11px; font-family: var(--police); }
+.courbe .axe { fill: var(--encre-douce); font-size: 13px; font-family: var(--police); }
 .courbe .trace { fill: none; stroke: var(--primaire); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .courbe .point { fill: #fff; stroke: var(--primaire); stroke-width: 2; }
-.courbe .reference { stroke: var(--ambre); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.courbe .reference { stroke: var(--ligne-reference, var(--ambre)); stroke-width: 1.5; stroke-dasharray: 5 5; }
+/* Version 30 : le fondu sous la courbe suit la couleur de la palette (il était vert-bleu partout). */
+.courbe .fondu-haut { stop-color: var(--primaire); stop-opacity: 0.22; }
+.courbe .fondu-bas { stop-color: var(--primaire); stop-opacity: 0; }
+.courbe { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.courbe .point.choisi { fill: var(--primaire); r: 6px; }
+.lecture-courbe { margin: 6px 0 0; font-size: 0.95rem; color: var(--encre-douce); min-height: 1.4em; }
+.lecture-courbe.lue { color: var(--encre); font-weight: 700; font-size: 1.05rem; }
 
 .periodes { display: inline-flex; background: #f1ebe2; border-radius: 12px; padding: 4px; gap: 2px; }
 .periodes button { border: 0; background: none; padding: 7px 12px; border-radius: 9px; font-size: 0.88rem; font-weight: 600; color: var(--encre-douce); }
@@ -150,7 +157,7 @@ h1, h2, h3, p { margin: 0; }
 
 .legende { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: var(--encre-douce); margin-top: 8px; }
 .legende i { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--primaire); vertical-align: middle; margin-right: 6px; }
-.legende i.ref { border-top: 2px dashed var(--ambre); }
+.legende i.ref { border-top: 2px dashed var(--ligne-reference, var(--ambre)); }
 
 /* ---------- Parole du soignant ---------- */
 
@@ -175,7 +182,7 @@ h1, h2, h3, p { margin: 0; }
 .ligne .meta { font-size: 0.82rem; color: var(--encre-pale); margin-top: 3px; }
 .ligne .chevron { color: var(--encre-pale); margin-top: 10px; flex: none; }
 
-.etiquette { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; font-size: 0.78rem; font-weight: 650; margin-top: 6px; }
+.etiquette { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 3px 10px; font-size: 0.84rem; font-weight: 650; margin-top: 6px; }
 .etiquette.ambre { background: var(--ambre-clair); color: var(--ambre); }
 .etiquette.neutre { background: #f1ebe2; color: var(--encre-douce); }
 
@@ -233,6 +240,9 @@ h1, h2, h3, p { margin: 0; }
   font-size: 0.64rem; font-weight: 650; color: var(--encre-pale); letter-spacing: -0.01em; min-width: 0;
 }
 .nav button.actif { background: var(--primaire-clair); color: var(--primaire-fonce); }
+
+/* Version 30 : les plus petits textes (lettres des jours, petites lignes des tuiles, chiffres de la courbe, étiquettes)
+   sont agrandis et un peu plus foncés : difficiles à lire pour une vue fatiguée. */
 
 /* ---------- Feuille (saisie) ---------- */
 
@@ -376,7 +386,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--primaire); box-
 .aliment .ligne { align-items: center; }
 .aliment .teneur { text-align: right; flex: none; display: grid; line-height: 1.15; }
 .aliment .teneur b { font-size: 1.05rem; }
-.aliment .teneur small { font-size: 0.74rem; color: var(--encre-pale); }
+.aliment .teneur small { font-size: 0.8rem; color: var(--encre-pale); }
 
 .tuile { background: #fff; border-radius: 16px; padding: 14px; display: grid; gap: 2px; text-align: center; box-shadow: var(--ombre); }
 .tuile small { color: var(--encre-douce); font-size: 0.82rem; }
@@ -402,7 +412,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--primaire); box-
 .tuile-accueil .pastille { width: 46px; height: 46px; border-radius: 15px; margin-bottom: 2px; }
 .tuile-accueil b { font-size: 0.95rem; letter-spacing: -0.01em; }
 .tuile-accueil .val { font-size: 1rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; }
-.tuile-accueil small { font-size: 0.72rem; color: var(--encre-pale); line-height: 1.2; }
+.tuile-accueil small { font-size: 0.8rem; color: var(--encre-douce); line-height: 1.2; }
 .tuile-accueil:active { transform: translateY(1px); }
 
 .lien-carte { width: 100%; border: 0; text-align: left; display: flex; align-items: center; gap: 12px; }
@@ -496,7 +506,7 @@ a.bouton { text-decoration: none; box-sizing: border-box; }
 .semaine-titre { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--encre-douce); margin-bottom: 6px; }
 .semaine { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .jour-semaine { display: grid; justify-items: center; gap: 4px; }
-.jour-semaine .lettre { font-size: 0.78rem; font-weight: 700; color: var(--encre-pale); }
+.jour-semaine .lettre { font-size: 0.86rem; font-weight: 700; color: var(--encre-pale); }
 .jour-semaine.aujourdhui .lettre { color: var(--vert); }
 .jour-semaine.futur .rond { opacity: 0.45; }
 .rond {
@@ -505,7 +515,7 @@ a.bouton { text-decoration: none; box-sizing: border-box; }
 }
 .rond.fait { background: var(--vert); border: 2px solid var(--vert); color: #fff; }
 .rond.pas { background: #ece6dc; border: 2px solid #ece6dc; color: var(--encre-douce); }
-.rond i { position: absolute; top: -6px; right: -6px; font-style: normal; font-size: 0.7rem; background: #fff; color: var(--vert); border: 1.5px solid var(--vert); border-radius: 999px; padding: 0 5px; line-height: 1.4; }
+.rond i { position: absolute; top: -6px; right: -6px; font-style: normal; font-size: 0.76rem; background: #fff; color: var(--vert); border: 1.5px solid var(--vert); border-radius: 999px; padding: 0 5px; line-height: 1.4; }
 .jour-semaine.aujourdhui .rond { box-shadow: 0 0 0 3px var(--vert-clair); }
 .fait-semaine { margin-top: 12px; font-weight: 650; }
 .legende-semaine { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 0.8rem; color: var(--encre-douce); }
@@ -592,6 +602,7 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
   --corail: #d42f44; --corail-clair: #fbe4e7; --ambre: #b86a00; --ambre-clair: #ffedc7;
   --vert: #2b8066; --vert-clair: #ddf1ea; --bleu: #3b63c9; --bleu-clair: #e4ebfb;
   --bandeau: var(--bandeau-soleil); --bandeau-ombre: rgba(194, 98, 106, 0.22); --neutre: #f8eadf; --fond-large: #f6e9de;
+  --ligne-reference: var(--bleu); /* version 30 : l'orange se confondait avec la courbe rouge-orangé */
 }
 .bouton.neutre, .periodes, .etiquette.neutre, .pastille.neutre { background: var(--neutre); }
 @media (min-width: 560px) { body { background: var(--fond-large); } }
@@ -611,3 +622,20 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
 .echantillon[data-p="prune"] { background: var(--bandeau-prune); }
 .echantillon[data-p="indigo"] { background: var(--bandeau-indigo); }
 .echantillon[data-p="soleil"] { background: var(--bandeau-soleil); }
+
+/* ---------- Version 30 ---------- */
+/* Rendez-vous : la ligne se touche pour la corriger ; les passés restent, repliés. */
+.ligne-touchable { background: none; border: 0; padding: 0; margin: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.rdv-passes { margin-top: 10px; border-top: 1px solid var(--trait); padding-top: 8px; }
+.rdv-passes summary { cursor: pointer; color: var(--encre-douce); font-weight: 650; font-size: 0.92rem; padding: 6px 0; }
+.rdv-passes .valeur { color: var(--encre-douce); }
+/* « Si besoin » : une ligne d'explication sous le titre du moment. */
+.aide-moment { margin: -2px 0 6px; }
+/* Numéros de téléphone : lien dans un texte, bouton « Appeler » à côté d'une ligne de la fiche. */
+.lien-appel { color: var(--primaire-fonce); font-weight: 700; text-decoration: underline; white-space: nowrap; }
+.liste > li.avec-appel { display: flex; flex-direction: row-reverse; align-items: center; gap: 8px; }
+.liste > li.avec-appel .ligne { flex: 1; min-width: 0; }
+.bouton-appel {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 999px;
+  background: var(--primaire-clair); color: var(--primaire-fonce); font-weight: 700; font-size: 0.9rem; text-decoration: none;
+}

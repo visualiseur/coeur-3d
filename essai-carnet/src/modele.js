@@ -115,8 +115,13 @@ export const CHAMPS = new Map([
   ...CHAMPS_RETIRES.map((c) => [c.id, { ...c, theme: null, retire: true }]),
 ]);
 
+// Version 30 : « Coucher » et « Si besoin » (diurétique en plus, spray sous la langue…). Un médicament « si besoin »
+// a sa case du jour comme les autres ; le carnet ne dit jamais quand le prendre. tout : texte du bouton qui coche
+// d'un coup ; absent pour « Si besoin », où tout cocher n'a pas de sens.
 export const MOMENTS = [
-  { id: 'matin', libelle: 'Matin' },
-  { id: 'midi', libelle: 'Midi' },
-  { id: 'soir', libelle: 'Soir' },
+  { id: 'matin', libelle: 'Matin', tout: 'Tout le matin est pris', du: 'du matin' },
+  { id: 'midi', libelle: 'Midi', tout: 'Tout le midi est pris', du: 'du midi' },
+  { id: 'soir', libelle: 'Soir', tout: 'Tout le soir est pris', du: 'du soir' },
+  { id: 'coucher', libelle: 'Coucher', tout: 'Tout le coucher est pris', du: 'du coucher' },
+  { id: 'besoin', libelle: 'Si besoin', tout: '', du: 'si besoin' },
 ];
