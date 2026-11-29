@@ -422,6 +422,13 @@ a.lien-carte { color: inherit; text-decoration: none; }
 /* ---------- Espace soignant et réception des consignes ---------- */
 
 .bandeau.reception { background: var(--vert-clair); color: #1d5237; }
+/* Version 28 : messages de protection des données, en haut de chaque écran, au-dessus de tout le reste. */
+.alertes { display: grid; gap: 10px; padding: 0 16px; }
+.alertes:empty { display: none; }
+.alertes .bandeau:first-child { margin-top: 12px; }
+.bandeau.alerte-donnees { background: var(--corail-clair); color: var(--corail); border: 1.5px solid var(--corail); }
+.bandeau.alerte-donnees button { margin-top: 8px; }
+.etat-sauvegarde { margin-top: 10px; font-weight: 650; }
 .formulaire-soignant { display: grid; gap: 16px; }
 .cadre-qr { background: #fff; border: 1.5px solid var(--trait); border-radius: 18px; padding: 10px; margin: 12px auto; max-width: 320px; }
 .qr { width: 100%; height: auto; display: block; }

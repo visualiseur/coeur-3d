@@ -11,7 +11,7 @@ import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
 import { VERSION_APPLI, ech, ic } from './affichage.js';
-import { versIso, dateLongue, dateCourte, dateTresCourte, ajouterJours } from './dates.js';
+import { versIso, dateLongue, dateCourte, dateTresCourte, ajouterJours, numeroJour } from './dates.js';
 
 const CLE = 'carnet-coeur';
 const VUES = [
@@ -30,15 +30,93 @@ const ROUTES = [...VUES.map((v) => v.id), 'fiche', 'soignant', 'remplir', 'docum
 
 // ---------- État ----------
 
+// ---------- Protection des données (version 28) ----------
+// 1. Un carnet illisible au démarrage n'est jamais écrasé : il est d'abord recopié à part, sous une clé
+//    « carnet-coeur-illisible-… », que la personne peut enregistrer dans un fichier. Si la copie échoue,
+//    le carnet n'enregistre plus rien (l'original reste intact).
+// 2. Un enregistrement raté se dit à l'écran, et le changement n'est pas affiché comme fait.
+// 3. Chaque enregistrement note la version de l'appli qui l'a fait. Une version plus ancienne (restée un instant
+//    en mémoire du téléphone après une mise à jour) n'écrit plus par-dessus : elle effacerait ce qu'elle ne connaît pas.
+
+const PREFIXE_ILLISIBLE = `${CLE}-illisible-`;
+const CLE_VERSION_ECRITURE = `${CLE}-ecrit-par-version`;
+const alertes = { ecriture: '', brouillon: '', versionRecente: false };
+let ecritureBloquee = false;
+
 function charger() {
+  let brut;
   try {
-    const brut = localStorage.getItem(CLE);
-    return brut ? store.valider(JSON.parse(brut)) : store.etatVide();
+    brut = localStorage.getItem(CLE);
+  } catch (e) {
+    console.error('Stockage de l’appareil inaccessible', e);
+    alertes.ecriture = 'Ce navigateur ne laisse pas le carnet enregistrer sur ce téléphone (navigation privée ?). Ce que vous notez sera perdu à la fermeture.';
+    return store.etatVide();
+  }
+  if (!brut) return store.etatVide();
+  try {
+    return store.valider(JSON.parse(brut));
   } catch (e) {
     console.error('Carnet illisible dans le stockage de l’appareil', e);
+    // Écrit par une version plus récente : il n'est pas abîmé, cette version-ci est trop ancienne pour le lire.
+    // Rien n'est copié ; l'écriture est bloquée par versionPlusRecenteAEcrit().
+    if (versionPlusRecenteAEcrit()) return store.etatVide();
+    try {
+      // Rouvrir l'appli sans rien noter ne refait pas une copie identique à chaque fois.
+      const dejaGardee = Object.keys(localStorage).some((k) => k.startsWith(PREFIXE_ILLISIBLE) && localStorage.getItem(k) === brut);
+      if (!dejaGardee) localStorage.setItem(`${PREFIXE_ILLISIBLE}${Date.now()}`, brut);
+    } catch (erreurCopie) {
+      // Pas de place pour la copie : on n'écrit plus rien, pour ne pas écraser l'original.
+      console.error('Copie du carnet illisible impossible', erreurCopie);
+      ecritureBloquee = true;
+    }
     return store.etatVide();
   }
 }
+
+/** Les copies de carnets illisibles gardées sur l'appareil : [{ cle, quand }]. */
+function copiesIllisibles() {
+  try {
+    return Object.keys(localStorage).filter((k) => k.startsWith(PREFIXE_ILLISIBLE))
+      .map((cle) => ({ cle, quand: Number(cle.slice(PREFIXE_ILLISIBLE.length)) || 0 }))
+      .sort((a, b) => a.quand - b.quand);
+  } catch { return []; }
+}
+
+/** Vrai si une version plus récente de l'appli a déjà enregistré le carnet sur ce téléphone. */
+function versionPlusRecenteAEcrit() {
+  try { return Number(localStorage.getItem(CLE_VERSION_ECRITURE)) > VERSION_APPLI; } catch { return false; }
+}
+
+function texteAlertes() {
+  const blocs = [];
+  if (ecritureBloquee) {
+    blocs.push(`<div class="bandeau alerte-donnees">${ic('alerte', 20)}<div class="corps"><b>Votre carnet n’a pas pu être lu, et il n’y a pas de place pour en garder une copie.</b> Pour ne rien écraser, le carnet n’enregistre plus rien. Libérez de la place sur le téléphone, puis rouvrez le carnet.<br><button data-action="telecharger-illisible-direct">Enregistrer le carnet illisible dans un fichier</button></div></div>`);
+  }
+  const copies = copiesIllisibles();
+  if (copies.length) {
+    const quand = copies[copies.length - 1].quand;
+    blocs.push(`<div class="bandeau alerte-donnees">${ic('alerte', 20)}<div class="corps"><b>Le ${quand ? dateCourte(versIso(new Date(quand))) : ''}, votre carnet n’a pas pu être lu.</b> Il n’a pas été effacé : une copie est gardée sur ce téléphone. Enregistrez-la dans un fichier et gardez-le : il pourra être réparé. Si vous avez une sauvegarde, vous pouvez aussi la reprendre (trois points en haut à droite).<br>
+      <button data-action="telecharger-illisible">Enregistrer la copie dans un fichier</button> · <button data-action="oublier-illisible">J’ai gardé le fichier, retirer ce message</button></div></div>`);
+  }
+  if (alertes.versionRecente) {
+    blocs.push(`<div class="bandeau alerte-donnees">${ic('alerte', 20)}<div class="corps"><b>Une version plus récente du carnet a été ouverte sur ce téléphone.</b> Celle-ci est ancienne : pour ne rien effacer, elle n’enregistre plus rien.<br><button data-action="recharger">Ouvrir la version récente</button></div></div>`);
+  }
+  if (alertes.ecriture) {
+    blocs.push(`<div class="bandeau alerte-donnees">${ic('alerte', 20)}<div class="corps"><b>Pas enregistré.</b> ${ech(alertes.ecriture)}<br><button data-action="fermer-alerte:ecriture">Fermer ce message</button></div></div>`);
+  }
+  if (alertes.brouillon) {
+    blocs.push(`<div class="bandeau alerte-donnees">${ic('alerte', 20)}<div class="corps"><b>La fiche commencée n’est plus gardée au fur et à mesure.</b> ${ech(alertes.brouillon)}</div></div>`);
+  }
+  return blocs.join('');
+}
+
+/** Met les messages à jour sans redessiner l'écran (une saisie en cours n'est pas interrompue). */
+function majAlertes() {
+  const zone = document.getElementById('alertes');
+  if (zone) zone.innerHTML = texteAlertes();
+}
+
+const MESSAGE_PLACE = 'Le téléphone manque peut-être de place. Faites une sauvegarde (trois points en haut à droite), puis libérez de la place (photos, vidéos, applis) et recommencez.';
 
 // ---------- Couleurs de l'appli (version 25) ----------
 // Un goût, pas une donnée de santé : gardé sur l'appareil à part du carnet (ni dans la sauvegarde, ni effacé avec lui).
@@ -67,6 +145,7 @@ function choisirPalette(id) {
 appliquerPalette(paletteChoisie().id);
 
 let etat = charger();
+if (versionPlusRecenteAEcrit()) alertes.versionRecente = true;
 let photos = new Map(); // identifiant du médicament → image, chargées au démarrage
 const ui = { vue: vueDepuisAdresse(), feuille: null, periode: 30, erreur: '', recherche: '', rechercheEau: '', famillesOuvertes: new Set(), themesOuverts: new Set(['coeur']), momentsOuverts: new Set(), messageFiche: '' };
 
@@ -75,10 +154,29 @@ function vueDepuisAdresse() {
   return ROUTES.includes(id) ? id : 'aujourdhui';
 }
 
+/**
+ * Enregistre le carnet sur l'appareil. Renvoie vrai si c'est fait.
+ * Sinon le carnet affiché reste celui d'avant (rien n'est montré comme noté s'il ne l'est pas) et un message le dit.
+ */
 function enregistrer(nouvelEtat) {
+  if (ecritureBloquee) { majAlertes(); return false; }
+  if (versionPlusRecenteAEcrit()) { alertes.versionRecente = true; majAlertes(); return false; }
+  try {
+    localStorage.setItem(CLE, JSON.stringify(nouvelEtat));
+    localStorage.setItem(CLE_VERSION_ECRITURE, String(VERSION_APPLI));
+  } catch (e) {
+    console.error('Enregistrement impossible', e);
+    alertes.ecriture = `Le dernier changement n’a pas pu être enregistré sur ce téléphone. ${MESSAGE_PLACE}`;
+    majAlertes();
+    return false;
+  }
   etat = nouvelEtat;
-  try { localStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) { console.error('Enregistrement impossible', e); }
+  if (alertes.ecriture) { alertes.ecriture = ''; majAlertes(); }
+  notePremierUsage();
+  return true;
 }
+
+const ECHEC_ENREGISTREMENT = 'Pas enregistré sur ce téléphone : voyez le message en haut de l’écran.';
 
 const aujourdhui = () => versIso();
 const maintenant = () => new Date().toISOString();
@@ -98,7 +196,95 @@ function lireBrouillon() {
 
 function sauverBrouillon(saisie) {
   const commenceLe = lireBrouillon()?.commenceLe ?? maintenant();
-  try { localStorage.setItem(CLE_BROUILLON, JSON.stringify({ commenceLe, saisie })); } catch (e) { console.error('Brouillon non gardé', e); }
+  try {
+    localStorage.setItem(CLE_BROUILLON, JSON.stringify({ commenceLe, saisie }));
+    if (alertes.brouillon) { alertes.brouillon = ''; majAlertes(); }
+  } catch (e) {
+    console.error('Brouillon non gardé', e);
+    if (!alertes.brouillon) { alertes.brouillon = 'Le téléphone manque peut-être de place. Enregistrez votre fiche dès que possible (bouton en bas de l’écran).'; majAlertes(); }
+  }
+}
+
+// ---------- Suivi de la sauvegarde (version 28) ----------
+// Gardé sur l'appareil à part du carnet : { derniere, depuis, plusTard } (dates AAAA-MM-JJ). Voir store.rappelSauvegarde.
+
+const CLE_SAUVEGARDE = 'carnet-coeur-sauvegarde';
+
+function lireSuiviSauvegarde() {
+  try { const s = JSON.parse(localStorage.getItem(CLE_SAUVEGARDE)); return s && typeof s === 'object' ? s : {}; } catch { return {}; }
+}
+
+function ecrireSuiviSauvegarde(changement) {
+  try { localStorage.setItem(CLE_SAUVEGARDE, JSON.stringify({ ...lireSuiviSauvegarde(), ...changement })); } catch (e) { console.error('Suivi de la sauvegarde non gardé', e); }
+}
+
+/** Vrai si le carnet contient autre chose que l'exemple fictif. */
+const vraiesDonnees = () => !etat.exemple && !carnetSansRien();
+
+/** Le premier jour où le carnet contient de vraies données : point de départ du premier rappel. */
+function notePremierUsage() {
+  if (!vraiesDonnees() || lireSuiviSauvegarde().depuis) return;
+  ecrireSuiviSauvegarde({ depuis: versIso() });
+  // Première vraie donnée : on demande aussi au navigateur de ne pas effacer seul le carnet (défaut 6 de l'audit).
+  coffre.demanderPersistance();
+}
+
+const ilYA = (jours) => (jours === 0 ? 'aujourd’hui' : jours === 1 ? 'hier' : `il y a ${jours} jours`);
+
+function texteDerniereSauvegarde() {
+  const { derniere } = lireSuiviSauvegarde();
+  if (!derniere) return 'Aucune sauvegarde faite depuis ce téléphone.';
+  const jours = numeroJour(aujourdhui()) - numeroJour(derniere);
+  return `Dernière sauvegarde : ${ilYA(jours)}${jours > 1 ? `, le ${dateCourte(derniere)}` : ''}.`;
+}
+
+/** Le téléphone sait-il envoyer un fichier à une autre appli (mail, Drive, messagerie) ? */
+function peutEnvoyerUnFichier() {
+  try { return Boolean(navigator.canShare?.({ files: [new File(['{}'], 'essai.json', { type: 'application/json' })] })); } catch { return false; }
+}
+
+// Safari efface les données d'un site qui n'est pas sur l'écran d'accueil après 7 jours d'utilisation de Safari
+// sans l'ouvrir (règle de WebKit, 2020). Un carnet ajouté à l'écran d'accueil n'est pas concerné.
+const estIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const estInstalle = () => navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
+const estIphoneNonInstalle = () => estIphone() && !estInstalle();
+const TEXTE_IPHONE = 'Sur iPhone, ajoutez le carnet à l’écran d’accueil (bouton Partager de Safari, puis « Sur l’écran d’accueil ») et ouvrez-le toujours par cette icône : sinon Safari peut effacer le carnet après quelques jours sans l’ouvrir.';
+const CLE_AVIS_IPHONE = 'carnet-coeur-avis-iphone';
+
+/** Dit dans Réglages si le navigateur a promis de ne pas effacer le carnet seul quand la place manque. */
+async function afficherProtection() {
+  const el = document.getElementById('etat-protection');
+  if (!el || !navigator.storage?.persisted) return;
+  try {
+    el.textContent = (await navigator.storage.persisted())
+      ? 'Ce navigateur s’est engagé à ne pas effacer le carnet de lui-même quand la place manque.'
+      : 'Ce navigateur ne s’est pas engagé à garder le carnet si la place manque : la sauvegarde est d’autant plus utile.';
+  } catch { /* rien à dire */ }
+}
+
+/** Le contenu d'une sauvegarde complète (carnet, photos, documents). */
+async function contenuSauvegarde() {
+  const docs = await documentsPourSauvegarde();
+  return store.exporter(etat, maintenant(), Object.fromEntries(photos), docs);
+}
+
+function noterSauvegardeFaite() {
+  ecrireSuiviSauvegarde({ derniere: aujourdhui(), plusTard: '' });
+}
+
+/** Carte de l'accueil : rappel de sauvegarde (un fait, une date), et l'avis iPhone. */
+function carteProtection() {
+  if (!vraiesDonnees()) return '';
+  const rappel = store.rappelSauvegarde(lireSuiviSauvegarde(), aujourdhui());
+  let avisIphone = false;
+  try { avisIphone = estIphoneNonInstalle() && localStorage.getItem(CLE_AVIS_IPHONE) !== 'vu'; } catch { /* rien */ }
+  if (!rappel && !avisIphone) return '';
+  return `<section class="carte carte-brouillon">
+      <div class="carte-tete"><span class="pastille ambre">${ic('dossier')}</span><h2>${rappel ? (rappel.jamais ? 'Aucune sauvegarde de mon carnet' : `Dernière sauvegarde ${ilYA(rappel.jours)}`) : 'Garder mon carnet sur iPhone'}</h2></div>
+      ${rappel ? `<p class="discret">${rappel.jamais ? `Vous utilisez le carnet depuis ${rappel.jours} jours sans sauvegarde.` : ''} Si le téléphone est perdu, changé ou vidé, le carnet disparaît. Une sauvegarde est un fichier à garder ailleurs : dans vos mails, sur un ordinateur, une clé.</p>
+        <div class="rangee" style="margin-top:12px"><button class="bouton" data-action="${peutEnvoyerUnFichier() ? 'partager-sauvegarde' : 'exporter'}">Faire une sauvegarde</button><button class="bouton neutre" data-action="sauvegarde-plus-tard">Plus tard</button></div>` : ''}
+      ${avisIphone ? `<p class="discret" style="margin-top:${rappel ? 12 : 0}px">${TEXTE_IPHONE}</p><button class="lien-discret" data-action="avis-iphone-vu">J’ai compris</button>` : ''}
+    </section>`;
 }
 
 function effacerBrouillon() {
@@ -135,6 +321,13 @@ const avecUnite = (champ, valeur) => (champ.unite ? `${ech(valeur)} ${champ.unit
 
 function carnetVide() {
   return !Object.keys(etat.consignes).length && !etat.poids.length && !etat.medicaments.length && !etat.rendezVous.length;
+}
+
+/** Rien du tout dans le carnet (version 28) : sert à ne jamais remplacer sans demander, ni oublier le rappel de sauvegarde. */
+function carnetSansRien(e = etat) {
+  return !Object.keys(e.consignes).length && !e.poids.length && !e.medicaments.length && !e.rendezVous.length
+    && !Object.keys(e.prises).length && !Object.keys(e.boissons ?? {}).length && !(e.seances ?? []).length && !(e.medecins ?? []).length
+    && !(e.documents ?? []).length && !(e.fichesRecues ?? []).length && !(e.mesEaux ?? []).length && !Object.keys(e.tabac?.jours ?? {}).length;
 }
 
 function vueAujourdhui() {
@@ -176,13 +369,13 @@ function vueAujourdhui() {
     </button>`;
 
   if (carnetVide()) {
-    return `${bandeau}${carteBrouillon()}${tuilesAccueil()}
+    return `${bandeau}${carteBrouillon()}${carteProtection()}${tuilesAccueil()}
       <section class="carte">
         <div class="carte-tete"><span class="pastille primaire">${ic('coeur')}</span><h2>Bienvenue dans votre carnet</h2></div>
         <p class="discret">Il range au même endroit ce que vos soignants ont écrit pour vous, votre poids jour après jour et vos médicaments. Tout reste sur cet appareil.</p>
         <div class="rangee" style="margin-top:16px">
           <button class="bouton" data-action="nav:remplir">Remplir ma fiche</button>
-          <button class="bouton secondaire" data-action="exemple">Voir un exemple</button>
+          ${carnetSansRien() ? '<button class="bouton secondaire" data-action="exemple">Voir un exemple</button>' : ''}
         </div>
       </section>
       ${lienDocuments}${lienSoignant}
@@ -257,7 +450,7 @@ function vueAujourdhui() {
         </span><span class="chevron">${ic('chevron', 18)}</span></button></li>`).join('')}</ul>
     </section>` : '';
 
-  return `${bandeau}${carteBrouillon()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienSoignant}${lienTabac}${mention()}`;
+  return `${bandeau}${carteBrouillon()}${carteProtection()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienSoignant}${lienTabac}${mention()}`;
 }
 
 // ---------- Tabac : suivi quotidien (version 21) ----------
@@ -928,7 +1121,7 @@ function choixMedecin(choisi, titre) {
 /** Le nom écrit dans « Écrit par » : le médecin touché, ou celui tapé dans « Ajouter un médecin » sans avoir appuyé. */
 function auteurDepuis(s) {
   if (!s.medecin && String(s.nouveauNom ?? '').trim()) {
-    enregistrer(store.ajouterMedecin(etat, { nom: s.nouveauNom, fonction: s.nouvelleFonction }, maintenant()));
+    if (!enregistrer(store.ajouterMedecin(etat, { nom: s.nouveauNom, fonction: s.nouvelleFonction }, maintenant()))) throw new Error(ECHEC_ENREGISTREMENT);
     return store.signatureMedecin(etat.medecins[etat.medecins.length - 1]);
   }
   return store.signatureMedecin(store.medecinParId(etat, s.medecin));
@@ -1472,9 +1665,13 @@ function feuilleReglages() {
       <section class="carte">
         <div class="carte-tete"><h2>Sauvegarde</h2></div>
         <p><b>Vos données ne quittent pas cet appareil.</b></p>
-        <p class="discret" style="margin-top:6px">Aucun compte, aucun serveur. En contrepartie, si le téléphone est perdu, changé ou vidé, le carnet disparaît : faites une sauvegarde de temps en temps et gardez le fichier ailleurs.</p>
+        <p class="discret" style="margin-top:6px">Aucun compte, aucun serveur. En contrepartie, si le téléphone est perdu, changé ou vidé, le carnet disparaît : faites une sauvegarde de temps en temps et gardez le fichier ailleurs (dans vos mails, sur un ordinateur, une clé).</p>
+        <p class="etat-sauvegarde">${texteDerniereSauvegarde()}</p>
+        <p class="discret" id="etat-protection" style="margin-top:6px"></p>
+        ${estIphoneNonInstalle() ? `<p class="discret" style="margin-top:6px">${TEXTE_IPHONE}</p>` : ''}
       </section>
-      <button class="bouton large" data-action="exporter">Enregistrer une sauvegarde</button>
+      ${peutEnvoyerUnFichier() ? '<button class="bouton large" data-action="partager-sauvegarde">Envoyer une sauvegarde (mail, Drive…)</button>' : ''}
+      <button class="bouton ${peutEnvoyerUnFichier() ? 'secondaire ' : ''}large" data-action="exporter">Enregistrer une sauvegarde sur ce téléphone</button>
       <button class="bouton secondaire large" data-action="importer">Reprendre une sauvegarde</button>
       <input type="file" id="fichier-import" accept="application/json,.json" hidden>
       ${ui.erreur ? `<p class="erreur">${ech(ui.erreur)}</p>` : ''}
@@ -1518,11 +1715,13 @@ function rendre() {
         <button class="bouton-rond" data-action="ouvrir:reglages" aria-label="Réglages : couleurs et sauvegarde">${ic('points')}</button>
       </div>
     </header>
+    <div id="alertes" class="alertes" role="alert">${texteAlertes()}</div>
     <main class="page">${contenu}</main>
     ${feuille()}`;
   document.body.style.overflow = ui.feuille ? 'hidden' : '';
   if (ui.vue === 'alimentation') filtrerAliments();
   if (ui.vue === 'documents') afficherPlace();
+  if (ui.feuille?.type === 'reglages') afficherProtection();
   remplirApercu();
 }
 
@@ -1543,16 +1742,22 @@ function revenir() {
   if (ui.retourPossible) { ui.retourPossible = false; history.back(); } else aller('aujourdhui');
 }
 
-/** Applique une modification ; affiche l'erreur à l'endroit de la saisie si elle est refusée. */
+/**
+ * Applique une modification ; affiche l'erreur à l'endroit de la saisie si elle est refusée.
+ * Si le téléphone n'a pas pu l'enregistrer, la feuille reste ouverte avec sa saisie. Renvoie vrai si c'est enregistré.
+ */
 function tenter(modification, { fermer = true } = {}) {
+  let fait = false;
   try {
-    enregistrer(modification());
+    if (!enregistrer(modification())) throw new Error(ECHEC_ENREGISTREMENT);
+    fait = true;
     ui.erreur = '';
     if (fermer) ui.feuille = null;
   } catch (e) {
     ui.erreur = e.message;
   }
   rendre();
+  return fait;
 }
 
 function telecharger(nom, contenu) {
@@ -1593,7 +1798,7 @@ document.addEventListener('click', (evenement) => {
     const formulaire = cible.closest('form');
     const s = Object.fromEntries(new FormData(formulaire));
     try {
-      enregistrer(store.ajouterMedecin(etat, { nom: s.nouveauNom, fonction: s.nouvelleFonction }, maintenant()));
+      if (!enregistrer(store.ajouterMedecin(etat, { nom: s.nouveauNom, fonction: s.nouvelleFonction }, maintenant()))) throw new Error(ECHEC_ENREGISTREMENT);
       const saisie = { ...s, medecin: etat.medecins[etat.medecins.length - 1].id, nouveauNom: '', nouvelleFonction: '' };
       if (formulaire.dataset.form === 'remplir') sauverBrouillon(saisie); else if (ui.feuille) ui.feuille.saisie = saisie;
       ui.erreur = '';
@@ -1648,14 +1853,67 @@ document.addEventListener('click', (evenement) => {
   else if (action === 'suppr-poids') { if (confirm(`Retirer la pesée du ${dateCourte(a)} ?`)) tenter(() => store.retirerPoids(etat, a)); }
   else if (action === 'suppr-rdv') { if (confirm('Retirer ce rendez-vous ?')) tenter(() => store.retirerRendezVous(etat, a)); }
   else if (action === 'arreter-med') { if (confirm('Retirer ce médicament de la liste du jour ? Les prises déjà cochées sont conservées.')) tenter(() => store.arreterMedicament(etat, a, jour)); }
-  else if (action === 'exemple') tenter(() => store.etatExemple(jour));
-  else if (action === 'effacer-exemple') { if (confirm('Effacer l’exemple fictif ?')) { remplacerPhotos({}); coffre.remplacer({}).catch(console.error); tenter(() => store.etatVide()); aller('aujourdhui'); } }
-  else if (action === 'tout-effacer') { if (confirm('Effacer tout le carnet de cet appareil ? Sans sauvegarde, rien ne pourra être récupéré.')) { remplacerPhotos({}); coffre.remplacer({}).catch(console.error); tenter(() => store.etatVide()); aller('aujourdhui'); } }
+  else if (action === 'exemple') { if (carnetSansRien()) tenter(() => store.etatExemple(jour)); }
+  else if (action === 'effacer-exemple') {
+    // Version 28 : seul ce qui vient de l'exemple est retiré ; ce que la personne a noté elle-même reste (documents compris).
+    const ajouts = store.ajoutsSurExemple(etat);
+    const question = ajouts.length ? `Effacer l’exemple fictif ?
+
+Ce que vous avez noté vous-même est gardé : ${ajouts.join(', ')}.` : 'Effacer l’exemple fictif ?';
+    if (confirm(question)) {
+      const { etat: reste, medicamentsRetires } = store.retirerExemple(etat);
+      if (tenter(() => reste)) {
+        for (const idMed of medicamentsRetires) if (photos.has(idMed)) rangerPhoto(idMed, null);
+        aller('aujourdhui');
+      }
+    }
+  }
+  else if (action === 'tout-effacer') {
+    if (confirm('Effacer tout le carnet de cet appareil ? Sans sauvegarde, rien ne pourra être récupéré.') && tenter(() => store.etatVide())) {
+      // Photos et documents seulement une fois le carnet vide bien enregistré.
+      remplacerPhotos({}); coffre.remplacer({}).catch(console.error);
+      try { localStorage.removeItem(CLE_SAUVEGARDE); } catch { /* rien */ }
+      aller('aujourdhui');
+    }
+  }
   else if (action === 'exporter') {
-    documentsPourSauvegarde()
-      .then((docs) => telecharger(`carnet-coeur_${jour}.json`, store.exporter(etat, maintenant(), Object.fromEntries(photos), docs)))
+    contenuSauvegarde()
+      .then((contenu) => { telecharger(`carnet-coeur_${jour}.json`, contenu); noterSauvegardeFaite(); rendre(); })
       .catch((e) => { console.error(e); alert('Les documents n’ont pas pu être lus : la sauvegarde n’a pas été faite.'); });
   }
+  else if (action === 'partager-sauvegarde') {
+    contenuSauvegarde()
+      .then((contenu) => navigator.share({ files: [new File([contenu], `carnet-coeur_${jour}.json`, { type: 'application/json' })], title: 'Sauvegarde de mon carnet cœur' }))
+      .then(() => { noterSauvegardeFaite(); rendre(); })
+      .catch((e) => {
+        if (e?.name === 'AbortError') return; // la personne a renoncé
+        console.error(e);
+        alert('La sauvegarde n’a pas pu être envoyée. Essayez « Enregistrer une sauvegarde sur ce téléphone », dans les réglages (trois points en haut à droite).');
+      });
+  }
+  else if (action === 'sauvegarde-plus-tard') { ecrireSuiviSauvegarde({ plusTard: ajouterJours(jour, 7) }); rendre(); }
+  else if (action === 'avis-iphone-vu') { try { localStorage.setItem(CLE_AVIS_IPHONE, 'vu'); } catch { /* rien */ } rendre(); }
+  else if (action === 'telecharger-illisible') {
+    const copies = copiesIllisibles();
+    copies.forEach(({ cle, quand }, i) => {
+      let brut = null;
+      try { brut = localStorage.getItem(cle); } catch { /* rien */ }
+      if (brut) telecharger(`carnet-coeur-illisible_${quand ? versIso(new Date(quand)) : jour}${copies.length > 1 ? `_${i + 1}` : ''}.json`, brut);
+    });
+  }
+  else if (action === 'telecharger-illisible-direct') {
+    let brut = null;
+    try { brut = localStorage.getItem(CLE); } catch { /* rien */ }
+    if (brut) telecharger(`carnet-coeur-illisible_${jour}.json`, brut);
+  }
+  else if (action === 'oublier-illisible') {
+    if (confirm('Retirer la copie du carnet illisible de ce téléphone ? Gardez bien le fichier enregistré : c’est lui qui permettra de le réparer.')) {
+      for (const { cle } of copiesIllisibles()) { try { localStorage.removeItem(cle); } catch { /* rien */ } }
+      majAlertes();
+    }
+  }
+  else if (action === 'recharger') location.reload();
+  else if (action === 'fermer-alerte') { alertes[a] = ''; majAlertes(); }
   else if (action === 'importer') document.getElementById('fichier-import').click();
 });
 
@@ -1673,7 +1931,7 @@ document.addEventListener('submit', (evenement) => {
       const essai = store.ecrireConsigne(etat, id, { valeur: s.valeur }, maintenant());
       const lue = id === 'sel_limite' ? store.limiteSelG(essai) : store.limiteBoissonsMl(essai);
       if (lue === null) throw new Error(id === 'sel_limite' ? 'Écrivez un nombre de grammes, par exemple 6.' : 'Écrivez un nombre de litres, par exemple 1,5.');
-      enregistrer(essai);
+      if (!enregistrer(essai)) throw new Error(ECHEC_ENREGISTREMENT);
       ui.erreurLimite = '';
     } catch (e) {
       ui.erreurLimite = e.message;
@@ -1682,7 +1940,7 @@ document.addEventListener('submit', (evenement) => {
   }
   else if (type === 'boisson') {
     // Erreur affichée dans la carte de la bouteille, pas à côté du poids.
-    try { enregistrer(store.boire(etat, aujourdhui(), s.ml, maintenant(), eauPourBoire())); ui.erreurBoisson = ''; } catch (e) { ui.erreurBoisson = e.message; }
+    try { if (!enregistrer(store.boire(etat, aujourdhui(), s.ml, maintenant(), eauPourBoire()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurBoisson = ''; } catch (e) { ui.erreurBoisson = e.message; }
     rendre();
   }
   else if (type === 'document') {
@@ -1694,7 +1952,10 @@ document.addEventListener('submit', (evenement) => {
     try { essai = store.ajouterDocument(etat, saisie, maintenant()); } catch (e) { ui.erreur = e.message; rendre(); return; }
     // Le fichier d'abord : si le téléphone manque de place, rien n'est inscrit dans le carnet.
     coffre.poser(id, f)
-      .then(() => { enregistrer(essai); ui.feuille = null; ui.erreur = ''; rendre(); coffre.demanderPersistance(); })
+      .then(() => {
+        if (!enregistrer(essai)) { coffre.retirer(id).catch(console.error); ui.erreur = ECHEC_ENREGISTREMENT; rendre(); return; }
+        ui.feuille = null; ui.erreur = ''; rendre(); coffre.demanderPersistance();
+      })
       .catch((e) => { console.error(e); ui.erreur = 'Le document n’a pas pu être rangé sur ce téléphone (place insuffisante ?).'; rendre(); });
   }
   else if (type === 'modif-document') tenter(() => store.modifierDocument(etat, id, s));
@@ -1707,7 +1968,7 @@ document.addEventListener('submit', (evenement) => {
   else if (type === 'poids') tenter(() => store.noterPoids(etat, s, maintenant()));
   else if (type === 'consigne') tenter(() => { const auteur = auteurDepuis(s); return store.ecrireConsigne(etat, id, { ...s, auteur }, maintenant()); });
   else if (type === 'medecin') {
-    try { enregistrer(store.ajouterMedecin(etat, s, maintenant())); ui.erreurMedecin = ''; } catch (e) { ui.erreurMedecin = e.message; }
+    try { if (!enregistrer(store.ajouterMedecin(etat, s, maintenant()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurMedecin = ''; } catch (e) { ui.erreurMedecin = e.message; }
     rendre();
   }
   else if (type === 'remplir') {
@@ -1715,7 +1976,7 @@ document.addEventListener('submit', (evenement) => {
       const auteur = auteurDepuis(s);
       const consignes = Object.fromEntries(Object.entries(s).filter(([nom]) => nom.startsWith('c-')).map(([nom, v]) => [nom.slice(2), v]));
       const { etat: rempli, ecrits, medicaments } = store.remplirFiche(etat, { auteur, date: s.date, consignes, medicaments: lignesMedsDepuis(s) }, maintenant());
-      enregistrer(rempli);
+      if (!enregistrer(rempli)) throw new Error(ECHEC_ENREGISTREMENT);
       effacerBrouillon();
       // L'écran du formulaire est remplacé dans l'historique : « retour » n'y ramène pas.
       history.replaceState(null, '', '#fiche');
@@ -1803,8 +2064,8 @@ document.addEventListener('change', async (evenement) => {
     const lu = store.importer(contenu);
     const photosLues = store.photosDeLaSauvegarde(contenu);
     const documentsLus = store.documentsDeLaSauvegarde(contenu);
-    if (carnetVide() || confirm('Remplacer le carnet de cet appareil par cette sauvegarde ?')) {
-      enregistrer(lu);
+    if (carnetSansRien() || confirm(`Remplacer le carnet de cet appareil par cette sauvegarde ?${etat.exemple ? "" : " Ce qui est noté sur ce téléphone et absent de la sauvegarde sera perdu."}`)) {
+      if (!enregistrer(lu)) throw new Error(ECHEC_ENREGISTREMENT);
       remplacerPhotos(photosLues);
       remplacerDocuments(documentsLus).catch((e) => { console.error(e); alert('Les documents de la sauvegarde n’ont pas pu être rangés sur ce téléphone.'); });
       aller('aujourdhui');
@@ -1877,6 +2138,7 @@ if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(locatio
 }
 
 rendre();
+notePremierUsage(); // carnets remplis avant la version 28 : le premier rappel de sauvegarde part de leur première ouverture
 traiterReception().then(() => { if (ui.feuille) rendre(); });
 depot.toutes().then((lues) => { photos = lues; if (lues.size) rendre(); }).catch((e) => console.error('Photos illisibles sur cet appareil', e));
 

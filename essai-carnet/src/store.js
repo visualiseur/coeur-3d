@@ -6,7 +6,7 @@
 //  - rien n'est calculé ni jugé : on range ce qui a été écrit.
 
 import { CHAMPS, MOMENTS } from './modele.js';
-import { estDateIso, ajouterJours, lundiDe } from './dates.js';
+import { estDateIso, ajouterJours, lundiDe, numeroJour } from './dates.js';
 
 export const SCHEMA = 1;
 export const FORMAT = 'carnet-coeur';
@@ -591,7 +591,7 @@ export const marquerReceptionVue = (etat) => (etat.reception ? { ...etat, recept
 
 export function ajouterRendezVous(etat, saisie, maintenant) {
   if (!estDateIso(saisie.date)) throw new Error('La date du rendez-vous est invalide.');
-  const rdv = { id: nouvelId('rdv', maintenant), date: saisie.date, heure: texte(saisie.heure), avec: texte(saisie.avec), lieu: texte(saisie.lieu) };
+  const rdv = { id: nouvelId('rdv', maintenant), date: saisie.date, heure: texte(saisie.heure), avec: texte(saisie.avec), lieu: texte(saisie.lieu), saisiLe: texte(maintenant) };
   const rendezVous = [...etat.rendezVous, rdv].sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure));
   return { ...etat, rendezVous };
 }
@@ -662,7 +662,9 @@ export function valider(donnees) {
   if (!Array.isArray(donnees.rendezVous)) throw new Error('Rendez-vous illisibles.');
   etat.rendezVous = donnees.rendezVous.map((r) => {
     if (!estObjet(r) || !texte(r.id) || !estDateIso(r.date)) throw new Error('Un rendez-vous est illisible.');
-    return { id: r.id, date: r.date, heure: texte(r.heure), avec: texte(r.avec), lieu: texte(r.lieu) };
+    const lu = { id: r.id, date: r.date, heure: texte(r.heure), avec: texte(r.avec), lieu: texte(r.lieu) };
+    if (texte(r.saisiLe)) lu.saisiLe = texte(r.saisiLe); // version 28 ; absent des rendez-vous plus anciens
+    return lu;
   });
 
   if (estObjet(donnees.reception)) {
@@ -826,4 +828,105 @@ export function etatExemple(aujourdhui) {
   e = ajouterMedecin(e, { nom: 'Dr Essai 3', fonction: 'médecin de réadaptation' }, quand);
   e = ajouterRendezVous(e, { date: ajouterJours(aujourdhui, 12), heure: '10:30', avec: 'Cardiologue (exemple)', lieu: 'Consultation' }, quand);
   return e;
+}
+
+// ---------- Effacer l'exemple sans effacer ce que la personne a ajouté (version 28) ----------
+// Tout ce que crée etatExemple porte la même heure de saisie, « AAAA-MM-JJT08:00:00 », sans secondes décimales
+// ni « Z ». Une saisie de la personne porte toujours l'heure complète de l'appareil (« …T09:14:27.512Z ») :
+// on reconnaît donc ce qui vient de l'exemple sans rien deviner.
+
+const MARQUE_EXEMPLE = /^\d{4}-\d{2}-\d{2}T08:00:00$/;
+const deLExemple = (saisiLe) => MARQUE_EXEMPLE.test(texte(saisiLe));
+
+/** L'heure de saisie de l'exemple chargé, ou '' : elle sert à reconnaître ses rendez-vous d'avant la version 28. */
+function heureDeLExemple(etat) {
+  for (const versions of Object.values(etat.consignes)) for (const v of versions) if (deLExemple(v.saisiLe)) return v.saisiLe;
+  return '';
+}
+
+/**
+ * Retire du carnet ce qui vient de l'exemple fictif et garde ce que la personne a noté elle-même.
+ * Renvoie { etat, medicamentsRetires } (identifiants, pour retirer aussi leurs photos).
+ */
+export function retirerExemple(etat) {
+  const heure = heureDeLExemple(etat);
+  const debutIdRdv = heure ? `rdv-${Date.parse(heure) || 0}-` : null;
+  // Un médicament de l'exemple reste de l'exemple même si la personne l'a modifié ensuite.
+  const medExemple = (m) => deLExemple(m.saisiLe) || deLExemple(m.historique?.[0]?.saisiLe);
+  const medicamentsRetires = etat.medicaments.filter(medExemple).map((m) => m.id);
+  const retire = new Set(medicamentsRetires);
+
+  const consignes = {};
+  for (const [id, versions] of Object.entries(etat.consignes)) {
+    const gardees = versions.filter((v) => !deLExemple(v.saisiLe));
+    if (gardees.length) consignes[id] = gardees;
+  }
+  const prises = {};
+  for (const [date, duJour] of Object.entries(etat.prises)) {
+    const gardees = Object.fromEntries(Object.entries(duJour).filter(([cle, quand]) => !retire.has(cle.split('|')[0]) && !deLExemple(quand)));
+    if (Object.keys(gardees).length) prises[date] = gardees;
+  }
+  const boissons = {};
+  for (const [date, duJour] of Object.entries(etat.boissons ?? {})) {
+    const gardees = duJour.filter((b) => !deLExemple(b.saisiLe));
+    if (gardees.length) boissons[date] = gardees;
+  }
+  const rdvExemple = (r) => deLExemple(r.saisiLe) || (!r.saisiLe && debutIdRdv && r.id.startsWith(debutIdRdv));
+
+  return {
+    medicamentsRetires,
+    etat: {
+      ...etat,
+      exemple: false,
+      consignes,
+      prises,
+      boissons,
+      medicaments: etat.medicaments.filter((m) => !retire.has(m.id)),
+      poids: etat.poids.filter((p) => !deLExemple(p.saisiLe)),
+      rendezVous: etat.rendezVous.filter((r) => !rdvExemple(r)),
+      seances: (etat.seances ?? []).filter((s) => !deLExemple(s.saisiLe)),
+      medecins: (etat.medecins ?? []).filter((m) => !deLExemple(m.saisiLe)),
+    },
+  };
+}
+
+/** Ce que la personne a ajouté elle-même par-dessus l'exemple, en mots : ['2 médicaments', '1 document', …]. */
+export function ajoutsSurExemple(etat) {
+  const { etat: reste } = retirerExemple(etat);
+  const nbConsignes = Object.values(reste.consignes).reduce((n, v) => n + v.length, 0);
+  const nbBoissons = Object.values(reste.boissons ?? {}).reduce((n, v) => n + v.length, 0);
+  const nbPrises = Object.values(reste.prises).reduce((n, v) => n + Object.keys(v).length, 0);
+  const nbTabac = Object.keys(reste.tabac?.jours ?? {}).length;
+  const mots = [
+    [nbConsignes, 'consigne', 'consignes'], [reste.medicaments.length, 'médicament', 'médicaments'], [reste.poids.length, 'pesée', 'pesées'],
+    [reste.rendezVous.length, 'rendez-vous', 'rendez-vous'], [(reste.seances ?? []).length, 'séance', 'séances'],
+    [(reste.medecins ?? []).length, 'médecin', 'médecins'], [(reste.documents ?? []).length, 'document', 'documents'],
+    [(reste.fichesRecues ?? []).length, 'fiche reçue', 'fiches reçues'], [(reste.mesEaux ?? []).length, 'eau recopiée', 'eaux recopiées'],
+    [nbBoissons, 'boisson', 'boissons'], [nbPrises, 'prise cochée', 'prises cochées'], [nbTabac, 'jour de tabac', 'jours de tabac'],
+  ];
+  return mots.filter(([n]) => n > 0).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
+}
+
+// ---------- Rappel de sauvegarde (version 28) ----------
+
+export const JOURS_AVANT_RAPPEL = 30; // après la dernière sauvegarde
+export const JOURS_AVANT_PREMIER_RAPPEL = 7; // si aucune sauvegarde n'a jamais été faite
+
+/**
+ * Faut-il rappeler de faire une sauvegarde ? Un fait (une date), jamais une alerte.
+ * suivi : { derniere, depuis, plusTard } en dates AAAA-MM-JJ (gardé sur l'appareil à part du carnet).
+ *   derniere : dernière sauvegarde demandée ; depuis : premier jour où le carnet contenait de vraies données ;
+ *   plusTard : pas de rappel avant cette date (« Plus tard »).
+ * Renvoie null, ou { jours, jamais } : jours depuis la dernière sauvegarde (ou depuis le début si jamais).
+ */
+export function rappelSauvegarde(suivi, aujourdhui) {
+  const s = suivi ?? {};
+  if (estDateIso(s.plusTard) && s.plusTard > aujourdhui) return null;
+  if (estDateIso(s.derniere)) {
+    const jours = numeroJour(aujourdhui) - numeroJour(s.derniere);
+    return jours >= JOURS_AVANT_RAPPEL ? { jours, jamais: false } : null;
+  }
+  if (!estDateIso(s.depuis)) return null;
+  const jours = numeroJour(aujourdhui) - numeroJour(s.depuis);
+  return jours >= JOURS_AVANT_PREMIER_RAPPEL ? { jours, jamais: true } : null;
 }
