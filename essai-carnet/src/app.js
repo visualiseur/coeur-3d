@@ -1555,7 +1555,7 @@ function feuilleMedicament(id) {
       <label class="champ">Écrit par<input type="text" name="ecritPar" value="${ech(m?.ecritPar)}" autocomplete="off"></label>
       <div class="champ"><span style="font-size:0.9rem;font-weight:650;color:var(--encre-douce)">Photo de la boîte ou de l’ordonnance</span>
         <small style="font-weight:400;color:var(--encre-pale)">Rangée telle quelle sur cet appareil. Le carnet ne la lit pas.</small>
-        <div class="bloc-photo" id="bloc-photo">${blocPhoto(m ? photos.get(m.id) : null)}</div>
+        <div class="bloc-photo" id="bloc-photo">${blocPhoto(ui.feuille?.photo !== undefined ? ui.feuille.photo : (m ? photos.get(m.id) : null))}</div>
         <input type="file" id="fichier-photo" accept="image/*" hidden>
       </div>
       ${ui.erreur ? `<p class="erreur">${ech(ui.erreur)}</p>` : ''}
@@ -1700,9 +1700,98 @@ function feuille() {
   return `<div class="voile" data-voile><div class="feuille" role="dialog" aria-modal="true">${contenu}</div></div>`;
 }
 
+// ---------- Saisie gardée (version 29) ----------
+// Avant la version 29, une erreur (« Durée illisible ») redessinait la fenêtre et vidait le formulaire, et le geste
+// « retour » du téléphone fermait la fenêtre (ou l'appli, sur l'accueil) en perdant ce qui était tapé.
+
+/** Ce qui est tapé dans les formulaires sous racine, rangé par formulaire et par champ. « Remplir ma fiche » a son brouillon. */
+function lireSaisie(racine) {
+  const valeurs = {};
+  if (!racine) return valeurs;
+  for (const form of racine.querySelectorAll('form[data-form]')) {
+    if (form.dataset.form === 'remplir') continue;
+    const tete = `${form.dataset.form}|${form.dataset.id ?? ''}|${form.dataset.fait ?? ''}|`;
+    const rang = {};
+    for (const el of form.elements) {
+      if (!el.name || ['file', 'hidden', 'submit', 'button'].includes(el.type)) continue;
+      if (el.type === 'checkbox' || el.type === 'radio') valeurs[`${tete}${el.name}|${el.value}`] = el.checked;
+      else { rang[el.name] = (rang[el.name] ?? -1) + 1; valeurs[`${tete}${el.name}|${rang[el.name]}`] = el.value; }
+    }
+  }
+  return valeurs;
+}
+
+/** Remet dans les formulaires redessinés ce que lireSaisie a relevé. */
+function remettreSaisie(racine, valeurs) {
+  if (!racine) return;
+  for (const form of racine.querySelectorAll('form[data-form]')) {
+    if (form.dataset.form === 'remplir') continue;
+    const tete = `${form.dataset.form}|${form.dataset.id ?? ''}|${form.dataset.fait ?? ''}|`;
+    const rang = {};
+    for (const el of form.elements) {
+      if (!el.name || ['file', 'hidden', 'submit', 'button'].includes(el.type)) continue;
+      if (el.type === 'checkbox' || el.type === 'radio') { const cle = `${tete}${el.name}|${el.value}`; if (cle in valeurs) el.checked = valeurs[cle]; }
+      else { rang[el.name] = (rang[el.name] ?? -1) + 1; const cle = `${tete}${el.name}|${rang[el.name]}`; if (cle in valeurs) el.value = valeurs[cle]; }
+    }
+  }
+}
+
+const QUESTION_ABANDON = 'Fermer sans enregistrer ? Ce qui a été tapé dans cette fenêtre sera perdu.';
+let feuilleDansHistorique = false; // une étape « fenêtre ouverte » a été ajoutée à l'historique du téléphone
+let retraitEnCours = false; // le carnet retire lui-même cette étape : le « retour » qui suit n'est pas un geste
+
+/** Vrai si quelque chose a été tapé ou choisi dans la fenêtre ouverte depuis son ouverture. */
+function feuilleModifiee() {
+  if (!ui.feuille) return false;
+  if (ui.feuille.photo !== undefined || ui.feuille.saisie) return true;
+  if (ui.feuille.depart === undefined) return false;
+  return JSON.stringify(lireSaisie(document.querySelector('.feuille'))) !== ui.feuille.depart;
+}
+
+/** Ferme la fenêtre ouverte. Si une fenêtre a été ouverte par-dessus une autre (Urgence depuis une séance), on revient à celle-ci, saisie comprise. */
+function fermerSansDemander() {
+  const precedente = ui.feuille?.precedente;
+  ui.feuille = precedente ?? null;
+  ui.erreur = '';
+  rendre();
+  if (precedente?.saisieGardee) remettreSaisie(document.querySelector('.feuille'), precedente.saisieGardee);
+}
+
+/** Croix, toucher à côté, touche Échap, geste « retour » : on demande avant de jeter une saisie. Renvoie vrai si c'est fermé. */
+function fermerFeuille() {
+  if (!ui.feuille) return true;
+  if (!ui.feuille.precedente && feuilleModifiee() && !confirm(QUESTION_ABANDON)) return false;
+  fermerSansDemander();
+  return true;
+}
+
+/**
+ * Une fenêtre ouverte ajoute une étape à l'historique du téléphone : le geste « retour » ferme alors la fenêtre
+ * au lieu de quitter l'écran (ou l'appli). Une fenêtre fermée autrement retire cette étape.
+ */
+function suivreFeuilleDansHistorique() {
+  if (ui.feuille && !feuilleDansHistorique) { history.pushState({ feuille: true }, '', location.href); feuilleDansHistorique = true; }
+  else if (!ui.feuille && feuilleDansHistorique) { feuilleDansHistorique = false; retraitEnCours = true; history.back(); }
+  if (ui.feuille && ui.feuille.depart === undefined) ui.feuille.depart = JSON.stringify(lireSaisie(document.querySelector('.feuille')));
+}
+
+window.addEventListener('popstate', () => {
+  if (retraitEnCours) { retraitEnCours = false; return; }
+  if (!feuilleDansHistorique) return; // changement d'écran : traité par « hashchange »
+  feuilleDansHistorique = false;
+  if (!ui.feuille) return;
+  if (!fermerFeuille()) { history.pushState({ feuille: true }, '', location.href); feuilleDansHistorique = true; }
+});
+
 // ---------- Assemblage ----------
 
-function rendre() {
+/** Redessine l'écran. garderSaisie : après une erreur, ce qui était tapé est remis en place. */
+function rendre({ garderSaisie = false } = {}) {
+  const app = document.getElementById('app');
+  const avant = garderSaisie ? lireSaisie(app) : null;
+  const defilement = document.querySelector('.feuille')?.scrollTop ?? 0;
+  const memeFeuille = ui.feuille && ui.feuille === rendre.derniereFeuille;
+  rendre.derniereFeuille = ui.feuille;
   ui.jourAffiche = aujourdhui();
   const contenu = ui.vue === 'fiche' ? vueFiche() : ui.vue === 'poids' ? vuePoids() : ui.vue === 'medicaments' ? vueMedicaments() : ui.vue === 'alimentation' ? vueAlimentation() : ui.vue === 'liquides' ? vueLiquides() : ui.vue === 'seances' ? vueSeances() : ui.vue === 'soignant' ? vueSoignant() : ui.vue === 'remplir' ? vueRemplir() : ui.vue === 'documents' ? vueDocuments() : vueAujourdhui();
   document.getElementById('app').innerHTML = `
@@ -1723,16 +1812,27 @@ function rendre() {
   if (ui.vue === 'documents') afficherPlace();
   if (ui.feuille?.type === 'reglages') afficherProtection();
   remplirApercu();
+  // La même fenêtre redessinée (une palette choisie, une erreur) reste là où on l'avait fait défiler.
+  if (memeFeuille && defilement) { const f = document.querySelector('.feuille'); if (f) f.scrollTop = defilement; }
+  if (avant) {
+    remettreSaisie(app, avant);
+    (document.querySelector('.feuille .erreur') ?? document.querySelector('.page .erreur'))?.scrollIntoView({ block: 'nearest' });
+  }
+  suivreFeuilleDansHistorique();
 }
 
 function aller(vue) {
   ui.vue = vue; ui.feuille = null; ui.erreur = ''; ui.erreurLimite = ''; ui.erreurBoisson = ''; ui.erreurMedecin = ''; ui.erreurDocument = ''; ui.messageFiche = '';
+  // Une fenêtre était ouverte : son étape dans l'historique devient celle du nouvel écran (rien à retirer).
+  const etapeFeuille = feuilleDansHistorique;
+  feuilleDansHistorique = false;
   if (location.hash.slice(1) !== vue) {
     // Quitter l'accueil ajoute une étape à l'historique : le geste « retour » du téléphone ramène alors à l'accueil
     // au lieu de fermer l'appli.
     if (vue === 'aujourdhui') history.replaceState(null, '', '#aujourdhui');
+    else if (etapeFeuille) { history.replaceState(null, '', `#${vue}`); ui.retourPossible = true; }
     else { history.pushState(null, '', `#${vue}`); ui.retourPossible = true; }
-  }
+  } else if (etapeFeuille) history.replaceState(null, '', location.href);
   rendre();
   window.scrollTo(0, 0);
 }
@@ -1756,7 +1856,7 @@ function tenter(modification, { fermer = true } = {}) {
   } catch (e) {
     ui.erreur = e.message;
   }
-  rendre();
+  rendre({ garderSaisie: !fait });
   return fait;
 }
 
@@ -1774,7 +1874,7 @@ function telecharger(nom, contenu) {
 
 document.addEventListener('click', (evenement) => {
   const voile = evenement.target.closest('[data-voile]');
-  if (voile && evenement.target === voile) { ui.feuille = null; ui.erreur = ''; rendre(); return; }
+  if (voile && evenement.target === voile) { fermerFeuille(); return; }
 
   const cible = evenement.target.closest('[data-action]');
   if (!cible) return;
@@ -1783,8 +1883,12 @@ document.addEventListener('click', (evenement) => {
 
   if (action === 'nav') aller(a);
   else if (action === 'retour') revenir();
-  else if (action === 'ouvrir') { ui.feuille = { type: a, arg: b }; ui.erreur = ''; rendre(); }
-  else if (action === 'fermer') { ui.feuille = null; ui.erreur = ''; rendre(); }
+  else if (action === 'ouvrir') {
+    // Ouverte depuis une fenêtre qui a un formulaire (Urgence depuis une séance) : la fermer ramène à ce formulaire, rempli.
+    const dessous = ui.feuille && document.querySelector('.feuille form[data-form]') ? { ...ui.feuille, saisieGardee: lireSaisie(document.querySelector('.feuille')) } : undefined;
+    ui.feuille = { type: a, arg: b, precedente: dessous }; ui.erreur = ''; rendre();
+  }
+  else if (action === 'fermer') fermerFeuille();
   else if (action === 'accepter-reception') { const colis = ui.feuille?.colis; if (colis) tenter(() => store.recevoirConsignes(etat, colis, maintenant())); }
   else if (action === 'vu-reception') tenter(() => store.marquerReceptionVue(etat), { fermer: false });
   else if (action === 'copier-adresse-soignant') {
@@ -1803,7 +1907,7 @@ document.addEventListener('click', (evenement) => {
       if (formulaire.dataset.form === 'remplir') sauverBrouillon(saisie); else if (ui.feuille) ui.feuille.saisie = saisie;
       ui.erreur = '';
     } catch (e) { ui.erreur = e.message; }
-    rendre();
+    rendre({ garderSaisie: Boolean(ui.erreur) });
   }
   else if (action === 'ajouter-ligne-med' || action === 'retirer-ligne-med') {
     const formulaire = cible.closest('form');
@@ -1862,14 +1966,14 @@ document.addEventListener('click', (evenement) => {
 Ce que vous avez noté vous-même est gardé : ${ajouts.join(', ')}.` : 'Effacer l’exemple fictif ?';
     if (confirm(question)) {
       const { etat: reste, medicamentsRetires } = store.retirerExemple(etat);
-      if (tenter(() => reste)) {
+      if (tenter(() => reste, { fermer: false })) { // aller() ferme la fenêtre et range l'historique
         for (const idMed of medicamentsRetires) if (photos.has(idMed)) rangerPhoto(idMed, null);
         aller('aujourdhui');
       }
     }
   }
   else if (action === 'tout-effacer') {
-    if (confirm('Effacer tout le carnet de cet appareil ? Sans sauvegarde, rien ne pourra être récupéré.') && tenter(() => store.etatVide())) {
+    if (confirm('Effacer tout le carnet de cet appareil ? Sans sauvegarde, rien ne pourra être récupéré.') && tenter(() => store.etatVide(), { fermer: false })) { // aller() ferme la fenêtre et range l'historique
       // Photos et documents seulement une fois le carnet vide bien enregistré.
       remplacerPhotos({}); coffre.remplacer({}).catch(console.error);
       try { localStorage.removeItem(CLE_SAUVEGARDE); } catch { /* rien */ }
@@ -1936,12 +2040,12 @@ document.addEventListener('submit', (evenement) => {
     } catch (e) {
       ui.erreurLimite = e.message;
     }
-    rendre();
+    rendre({ garderSaisie: Boolean(ui.erreurLimite) });
   }
   else if (type === 'boisson') {
     // Erreur affichée dans la carte de la bouteille, pas à côté du poids.
     try { if (!enregistrer(store.boire(etat, aujourdhui(), s.ml, maintenant(), eauPourBoire()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurBoisson = ''; } catch (e) { ui.erreurBoisson = e.message; }
-    rendre();
+    rendre({ garderSaisie: Boolean(ui.erreurBoisson) });
   }
   else if (type === 'document') {
     const f = ui.feuille?.fichier;
@@ -1949,14 +2053,14 @@ document.addEventListener('submit', (evenement) => {
     const id = store.nouvelIdDocument(maintenant());
     const saisie = { ...s, id, type: f.type, nomFichier: f.name, taille: f.size };
     let essai;
-    try { essai = store.ajouterDocument(etat, saisie, maintenant()); } catch (e) { ui.erreur = e.message; rendre(); return; }
+    try { essai = store.ajouterDocument(etat, saisie, maintenant()); } catch (e) { ui.erreur = e.message; rendre({ garderSaisie: true }); return; }
     // Le fichier d'abord : si le téléphone manque de place, rien n'est inscrit dans le carnet.
     coffre.poser(id, f)
       .then(() => {
-        if (!enregistrer(essai)) { coffre.retirer(id).catch(console.error); ui.erreur = ECHEC_ENREGISTREMENT; rendre(); return; }
+        if (!enregistrer(essai)) { coffre.retirer(id).catch(console.error); ui.erreur = ECHEC_ENREGISTREMENT; rendre({ garderSaisie: true }); return; }
         ui.feuille = null; ui.erreur = ''; rendre(); coffre.demanderPersistance();
       })
-      .catch((e) => { console.error(e); ui.erreur = 'Le document n’a pas pu être rangé sur ce téléphone (place insuffisante ?).'; rendre(); });
+      .catch((e) => { console.error(e); ui.erreur = 'Le document n’a pas pu être rangé sur ce téléphone (place insuffisante ?).'; rendre({ garderSaisie: true }); });
   }
   else if (type === 'modif-document') tenter(() => store.modifierDocument(etat, id, s));
   else if (type === 'mon-eau') tenter(() => store.ajouterMonEau(etat, s, maintenant()));
@@ -1969,7 +2073,7 @@ document.addEventListener('submit', (evenement) => {
   else if (type === 'consigne') tenter(() => { const auteur = auteurDepuis(s); return store.ecrireConsigne(etat, id, { ...s, auteur }, maintenant()); });
   else if (type === 'medecin') {
     try { if (!enregistrer(store.ajouterMedecin(etat, s, maintenant()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurMedecin = ''; } catch (e) { ui.erreurMedecin = e.message; }
-    rendre();
+    rendre({ garderSaisie: Boolean(ui.erreurMedecin) });
   }
   else if (type === 'remplir') {
     try {
@@ -2118,10 +2222,10 @@ document.addEventListener('input', (evenement) => {
 });
 
 document.addEventListener('keydown', (evenement) => {
-  if (evenement.key === 'Escape' && ui.feuille) { ui.feuille = null; ui.erreur = ''; rendre(); }
+  if (evenement.key === 'Escape' && ui.feuille) fermerFeuille();
 });
 
-window.addEventListener('hashchange', async () => { ui.retourPossible = false; ui.vue = vueDepuisAdresse(); ui.feuille = null; ui.messageFiche = ''; ui.erreur = ''; await traiterReception(); rendre(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', async () => { ui.retourPossible = false; feuilleDansHistorique = false; ui.vue = vueDepuisAdresse(); ui.feuille = null; ui.messageFiche = ''; ui.erreur = ''; await traiterReception(); rendre(); window.scrollTo(0, 0); });
 
 // Hors ligne : seulement une fois en ligne, jamais pendant le développement sur l'ordinateur.
 if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(location.hostname)) {
@@ -2137,6 +2241,8 @@ if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(locatio
   navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch((e) => console.error('Mode hors ligne indisponible', e));
 }
 
+// Carnet rechargé alors qu'une fenêtre était ouverte : l'étape « fenêtre » restée dans l'historique est retirée.
+if (history.state?.feuille) { retraitEnCours = true; history.back(); }
 rendre();
 notePremierUsage(); // carnets remplis avant la version 28 : le premier rappel de sauvegarde part de leur première ouverture
 traiterReception().then(() => { if (ui.feuille) rendre(); });
