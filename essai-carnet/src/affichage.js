@@ -1,7 +1,18 @@
 // Petits outils d'affichage communs au carnet et à la page soignant.
 
 // À changer avec VERSION dans sw.js à chaque mise en ligne : c'est ce qui dit quelle version on a sous les yeux.
-export const VERSION_APPLI = 34;
+export const VERSION_APPLI = 35;
+
+// Version 35 : deux copies du carnet à la même adresse de base, donc avec la même mémoire du téléphone :
+// …/carnet/ (stable, pour les testeurs et le vrai carnet) et …/essai-carnet/ (zone d'essai, chaque changement y passe
+// d'abord). La copie d'essai range tout sous des noms à part : elle ne lit ni n'écrit jamais le vrai carnet.
+export const ESPACE = typeof location !== 'undefined' && location.pathname.includes('/essai-carnet/') ? 'essai-' : '';
+export const COPIE_ESSAI = ESPACE !== '';
+export const ADRESSE_STABLE = 'https://visualiseur.github.io/coeur-3d/carnet/';
+
+// Version 35 : le questionnaire d'avis de l'appel à l'essai (Google Forms).
+// Tant qu'il est vide, le bouton « Donner mon avis » ne s'affiche nulle part.
+export const LIEN_AVIS = '';
 
 export const ech = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

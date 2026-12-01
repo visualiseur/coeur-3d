@@ -1,6 +1,6 @@
 {
-  "name": "Mon carnet cœur",
-  "short_name": "Carnet cœur",
+  "name": "Mon carnet cœur (essai)",
+  "short_name": "Carnet ESSAI",
   "description": "Ma fiche de sortie, mon poids et mes médicaments, sur mon appareil.",
   "lang": "fr",
   "start_url": "./",

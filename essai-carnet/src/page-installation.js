@@ -21,6 +21,7 @@ function rendre() {
       </section>
       <a class="bouton large" href="./">Ouvrir le carnet</a>
       <p class="discret" style="margin-top:10px;text-align:center">Au premier lancement, « Visite guidée du carnet » montre chaque écran pas à pas.</p>
+      <a class="bouton secondaire large" style="margin-top:12px" href="./faq.html">Questions fréquentes</a>
       <p class="mention">Mon carnet cœur · version d’essai ${VERSION_APPLI}</p>
     </main>`;
 }

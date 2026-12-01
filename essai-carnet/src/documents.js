@@ -1,7 +1,9 @@
 // Coffre à documents (version 21) : les fichiers eux-mêmes (PDF, images), rangés sur l'appareil (IndexedDB).
 // Le carnet garde à part leur fiche (nom, catégorie, date) dans store.js. Rien n'est envoyé, rien n'est lu ni analysé.
 
-const BASE = 'carnet-coeur-documents';
+import { ESPACE } from './affichage.js';
+
+const BASE = `${ESPACE}carnet-coeur-documents`; // version 35 : la copie d'essai a sa propre base
 const RAYON = 'fichiers';
 
 function ouvrir() {

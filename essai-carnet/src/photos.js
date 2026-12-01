@@ -1,7 +1,9 @@
 // Photos des médicaments : rangées sur l'appareil (IndexedDB), jamais lues ni analysées.
 // Une photo est une image réduite, au format « data:image/jpeg;base64,… », rangée sous l'identifiant du médicament.
 
-const BASE = 'carnet-coeur-photos';
+import { ESPACE } from './affichage.js';
+
+const BASE = `${ESPACE}carnet-coeur-photos`; // version 35 : la copie d'essai a sa propre base
 const RAYON = 'photos';
 
 function ouvrir() {

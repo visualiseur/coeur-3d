@@ -685,3 +685,13 @@ a.bouton { text-decoration: none; }
 /* Version 34 : les gestes de chaque navigateur Android. */
 .bloc-installation h4 { font-size: 0.98rem; margin: 14px 0 4px; }
 .bloc-installation .lien-a-copier { margin-top: 8px; }
+/* Version 35 : la copie d'essai se reconnaît au premier coup d'œil. */
+.bandeau.zone-essai { background: #efe6ff; color: #3d2a6b; }
+.bandeau.zone-essai a { color: inherit; font-weight: 700; }
+/* Version 35 : questions fréquentes. */
+.question-faq { border-top: 1px solid var(--trait); padding: 4px 0; }
+.question-faq:first-of-type { border-top: 0; }
+.question-faq summary { cursor: pointer; font-weight: 650; padding: 10px 0; line-height: 1.35; }
+.question-faq p { margin: 0 0 10px; line-height: 1.5; color: var(--encre-douce); }
+.question-faq a { color: var(--primaire-fonce); font-weight: 650; }
+a.retour { text-decoration: none; }

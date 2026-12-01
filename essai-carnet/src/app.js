@@ -10,11 +10,11 @@ import { GROUPES, POUR_LE_GOUT, SOURCES, CHAMPS_DE_LA_FICHE, RELU_LE } from './a
 import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
-import { VERSION_APPLI, ech, ic } from './affichage.js';
+import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, LIEN_AVIS } from './affichage.js';
 import { situation, navigateurIntegre, estIphone, estInstalle, explicationsInstallation, peutProposer, proposer, quandInstallationChange, copierAdresseCarnet, TEXTE_COPIE_IMPOSSIBLE, AVERTISSEMENT } from './installation.js';
 import { versIso, dateLongue, dateCourte, dateTresCourte, ajouterJours, numeroJour } from './dates.js';
 
-const CLE = 'carnet-coeur';
+const CLE = `${ESPACE}carnet-coeur`; // version 35 : « essai-carnet-coeur » dans la copie d'essai
 const VUES = [
   { id: 'aujourdhui', libelle: 'Accueil', icone: 'soleil' },
   { id: 'poids', libelle: 'Poids', icone: 'balance' },
@@ -88,8 +88,17 @@ function versionPlusRecenteAEcrit() {
   try { return Number(localStorage.getItem(CLE_VERSION_ECRITURE)) > VERSION_APPLI; } catch { return false; }
 }
 
+/** Version 35 : dans la copie d'essai, un bandeau sur chaque écran dit où est le vrai carnet. */
+function bandeauCopieEssai() {
+  if (!COPIE_ESSAI) return '';
+  let ancien = false; // un carnet noté ici avant la version 35 est resté sous les noms du vrai carnet
+  try { ancien = Boolean(localStorage.getItem('carnet-coeur')) && carnetSansRien(); } catch { /* rien */ }
+  return `<div class="bandeau zone-essai">${ic('alerte', 20)}<div class="corps"><b>Zone d’essai.</b> Les nouveautés passent ici avant d’aller dans le vrai carnet. Ce qui est noté ici reste à part.
+    ${ancien ? '<br><b>Votre carnet n’a pas disparu :</b> il est dans le vrai carnet.' : ''}<br><a href="${ADRESSE_STABLE}">Ouvrir le vrai carnet</a></div></div>`;
+}
+
 function texteAlertes() {
-  const blocs = [];
+  const blocs = [bandeauCopieEssai()].filter(Boolean);
   if (ecritureBloquee) {
     blocs.push(`<div class="bandeau alerte-donnees">${ic('alerte', 20)}<div class="corps"><b>Votre carnet n’a pas pu être lu, et il n’y a pas de place pour en garder une copie.</b> Pour ne rien écraser, le carnet n’enregistre plus rien. Libérez de la place sur le téléphone, puis rouvrez le carnet.<br><button data-action="telecharger-illisible-direct">Enregistrer le carnet illisible dans un fichier</button></div></div>`);
   }
@@ -121,7 +130,7 @@ const MESSAGE_PLACE = 'Le téléphone manque peut-être de place. Faites une sau
 
 // ---------- Couleurs de l'appli (version 25) ----------
 // Un goût, pas une donnée de santé : gardé sur l'appareil à part du carnet (ni dans la sauvegarde, ni effacé avec lui).
-const CLE_COULEURS = 'carnet-coeur-couleurs';
+const CLE_COULEURS = `${CLE}-couleurs`;
 const PALETTES = [
   { id: 'lagon', nom: 'Lagon', barre: '#0e6b6f' },
   { id: 'prune', nom: 'Prune et pêche', barre: '#6a3f74' },
@@ -187,7 +196,7 @@ const maintenant = () => new Date().toISOString();
 // Ce qui est tapé dans « Remplir ma fiche » est gardé sur l'appareil à chaque frappe, à part du carnet :
 // un geste « retour » ou une appli fermée par erreur ne fait rien perdre. Effacé quand la fiche est enregistrée.
 
-const CLE_BROUILLON = 'carnet-coeur-brouillon';
+const CLE_BROUILLON = `${CLE}-brouillon`;
 
 function lireBrouillon() {
   try {
@@ -210,7 +219,7 @@ function sauverBrouillon(saisie) {
 // ---------- Suivi de la sauvegarde (version 28) ----------
 // Gardé sur l'appareil à part du carnet : { derniere, depuis, plusTard } (dates AAAA-MM-JJ). Voir store.rappelSauvegarde.
 
-const CLE_SAUVEGARDE = 'carnet-coeur-sauvegarde';
+const CLE_SAUVEGARDE = `${CLE}-sauvegarde`;
 
 function lireSuiviSauvegarde() {
   try { const s = JSON.parse(localStorage.getItem(CLE_SAUVEGARDE)); return s && typeof s === 'object' ? s : {}; } catch { return {}; }
@@ -249,7 +258,7 @@ function peutEnvoyerUnFichier() {
 // sans l'ouvrir (règle de WebKit, 2020). Un carnet ajouté à l'écran d'accueil n'est pas concerné.
 const estIphoneNonInstalle = () => estIphone() && !estInstalle();
 const TEXTE_IPHONE = 'Sur iPhone, ajoutez le carnet à l’écran d’accueil (bouton Partager de Safari, puis « Sur l’écran d’accueil ») et ouvrez-le toujours par cette icône : sinon Safari peut effacer le carnet après quelques jours sans l’ouvrir.';
-const CLE_AVIS_IPHONE = 'carnet-coeur-avis-iphone';
+const CLE_AVIS_IPHONE = `${CLE}-avis-iphone`;
 
 /** Dit dans Réglages si le navigateur a promis de ne pas effacer le carnet seul quand la place manque. */
 async function afficherProtection() {
@@ -291,7 +300,7 @@ function carteProtection() {
 // ---------- Installer le carnet (version 33) ----------
 // Une carte en haut de l'accueil tant que le carnet n'est pas ouvert par son icône. Dans le navigateur de Facebook,
 // elle dit d'abord d'en sortir (on ne peut pas la masquer : ce qui y est noté risque de ne pas être gardé).
-const CLE_INSTALLATION = 'carnet-coeur-installation-plus-tard';
+const CLE_INSTALLATION = `${CLE}-installation-plus-tard`;
 
 function carteInstallation() {
   if (visite) return '';
@@ -1744,6 +1753,8 @@ function feuilleReglages() {
         <div class="carte-tete"><h2>Aide</h2></div>
         <p class="discret">Chaque écran et chaque bouton expliqués pas à pas, sur un carnet d’exemple. Votre carnet n’est pas touché.</p>
         <button class="bouton secondaire large" style="margin-top:10px" data-action="visite">Visite guidée du carnet</button>
+        <a class="bouton secondaire large" style="margin-top:10px" href="./faq.html">Questions fréquentes</a>
+        ${LIEN_AVIS ? `<a class="bouton secondaire large" style="margin-top:10px" href="${ech(LIEN_AVIS)}" target="_blank" rel="noopener">Donner mon avis</a><p class="discret" style="margin-top:6px">Un questionnaire court, sans aucune question sur votre santé.</p>` : ''}
       </section>
       <section class="carte">
         <div class="carte-tete"><h2>Sauvegarde</h2></div>
