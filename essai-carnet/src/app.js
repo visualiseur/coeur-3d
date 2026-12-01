@@ -159,6 +159,7 @@ function vueDepuisAdresse() {
  * Sinon le carnet affiché reste celui d'avant (rien n'est montré comme noté s'il ne l'est pas) et un message le dit.
  */
 function enregistrer(nouvelEtat) {
+  if (visite) { etat = nouvelEtat; return true; } // visite guidée : le carnet d'exemple reste en mémoire, rien n'est écrit
   if (ecritureBloquee) { majAlertes(); return false; }
   if (versionPlusRecenteAEcrit()) { alertes.versionRecente = true; majAlertes(); return false; }
   try {
@@ -390,8 +391,10 @@ function vueAujourdhui() {
       <section class="carte">
         <div class="carte-tete"><span class="pastille primaire">${ic('coeur')}</span><h2>Bienvenue dans votre carnet</h2></div>
         <p class="discret">Il range au même endroit ce que vos soignants ont écrit pour vous, votre poids jour après jour et vos médicaments. Tout reste sur cet appareil.</p>
-        <div class="rangee" style="margin-top:16px">
-          <button class="bouton" data-action="nav:remplir">Remplir ma fiche</button>
+        <button class="bouton large" style="margin-top:16px" data-action="visite">${ic('chevron', 18)} Visite guidée du carnet</button>
+        <p class="discret" style="margin-top:6px">Chaque écran et chaque bouton expliqués pas à pas, sur un exemple. Rien n’est enregistré.</p>
+        <div class="rangee" style="margin-top:12px">
+          <button class="bouton secondaire" data-action="nav:remplir">Remplir ma fiche</button>
           ${carnetSansRien() ? '<button class="bouton secondaire" data-action="exemple">Voir un exemple</button>' : ''}
         </div>
       </section>
@@ -850,7 +853,7 @@ function carteLimiteSel() {
 
 function bandeauExemple() {
   if (!etat.exemple) return '';
-  return `<div class="bandeau exemple">${ic('alerte', 20)}<div class="corps"><b>Exemple fictif.</b> Ces données sont inventées : ce ne sont pas des consignes.<br><button data-action="effacer-exemple">Effacer l’exemple et commencer mon carnet</button></div></div>`;
+  return `<div class="bandeau exemple">${ic('alerte', 20)}<div class="corps"><b>Exemple fictif.</b> Ces données sont inventées : ce ne sont pas des consignes.<br><button data-action="effacer-exemple">Effacer l’exemple et commencer mon carnet</button><br><button data-action="visite">Faire la visite guidée</button></div></div>`;
 }
 
 function mention() {
@@ -1700,6 +1703,11 @@ function feuilleReglages() {
         <p class="discret" style="margin-top:10px">Le choix reste sur ce téléphone. Il ne change rien à ce qui est écrit dans le carnet.</p>
       </section>
       <section class="carte">
+        <div class="carte-tete"><h2>Aide</h2></div>
+        <p class="discret">Chaque écran et chaque bouton expliqués pas à pas, sur un carnet d’exemple. Votre carnet n’est pas touché.</p>
+        <button class="bouton secondaire large" style="margin-top:10px" data-action="visite">Visite guidée du carnet</button>
+      </section>
+      <section class="carte">
         <div class="carte-tete"><h2>Sauvegarde</h2></div>
         <p><b>Vos données ne quittent pas cet appareil.</b></p>
         <p class="discret" style="margin-top:6px">Aucun compte, aucun serveur. En contrepartie, si le téléphone est perdu, changé ou vidé, le carnet disparaît : faites une sauvegarde de temps en temps et gardez le fichier ailleurs (dans vos mails, sur un ordinateur, une clé).</p>
@@ -1807,6 +1815,7 @@ function fermerFeuille() {
  * au lieu de quitter l'écran (ou l'appli). Une fenêtre fermée autrement retire cette étape.
  */
 function suivreFeuilleDansHistorique() {
+  if (visite) return; // la visite a sa propre étape dans l'historique
   if (ui.feuille && !feuilleDansHistorique) { history.pushState({ feuille: true }, '', location.href); feuilleDansHistorique = true; }
   else if (!ui.feuille && feuilleDansHistorique) { feuilleDansHistorique = false; retraitEnCours = true; history.back(); }
   if (ui.feuille && ui.feuille.depart === undefined) ui.feuille.depart = JSON.stringify(lireSaisie(document.querySelector('.feuille')));
@@ -1814,11 +1823,284 @@ function suivreFeuilleDansHistorique() {
 
 window.addEventListener('popstate', () => {
   if (retraitEnCours) { retraitEnCours = false; return; }
+  if (visite) { visiteDansHistorique = false; finirVisite(); return; } // geste « retour » pendant la visite : on l'arrête
   if (!feuilleDansHistorique) return; // changement d'écran : traité par « hashchange »
   feuilleDansHistorique = false;
   if (!ui.feuille) return;
   if (!fermerFeuille()) { history.pushState({ feuille: true }, '', location.href); feuilleDansHistorique = true; }
 });
+
+// ---------- Visite guidée (version 31) ----------
+// Une visite pas à pas de tout le carnet, pour une personne qui l'installe sans aide (appel à l'essai).
+// Elle se fait sur le carnet d'exemple, en mémoire seulement : rien n'est enregistré, le vrai carnet n'est pas touché
+// et revient tel quel à la fin. Pendant la visite, l'écran dessous ne réagit pas (inert) : on ne peut que lire.
+// Le geste « retour » du téléphone, la touche Échap et « Quitter » arrêtent la visite.
+
+let visite = null; // { etape, etat, photos, vue, defilement, ui } pendant la visite
+let visiteDansHistorique = false;
+
+/** La carte de l'écran (ou de la fenêtre) dont le titre commence par ce texte. */
+const carteDe = (titre) => [...document.querySelectorAll('.page .carte, .feuille .carte')].find((c) => c.querySelector('h2')?.textContent.trim().startsWith(titre));
+const premierAliment = () => FAMILLES_SEL[0].aliments[0].code;
+
+const ETAPES_VISITE = [
+  { chapitre: 'Bienvenue', vue: 'aujourdhui', titre: 'Visite guidée du carnet',
+    texte: 'Cette visite montre chaque partie du carnet, sur un carnet d’exemple inventé. Rien n’est enregistré pendant la visite, et votre carnet n’est pas touché. « Suivant » pour avancer, « Précédent » pour revenir, ou choisissez un chapitre en haut. « Quitter la visite » l’arrête à tout moment.' },
+
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.accueil', titre: 'La date du jour',
+    texte: 'Tout ce que vous cochez et notez sur l’accueil compte pour aujourd’hui. Le carnet passe au jour suivant à minuit : la bouteille se remplit, les cases se décochent.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.tuiles-accueil', titre: 'Les quatre grands boutons',
+    texte: 'Poids, Alimentation, Liquides et Séances. Chacun montre l’essentiel du jour. Touchez-en un pour ouvrir son écran.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => carteDe('Mon poids'), titre: 'Noter son poids',
+    texte: 'Écrivez votre poids du jour et touchez « Noter ». Une fois noté, ce cadre disparaît jusqu’au lendemain. Le bouton Poids, en haut, ouvre la courbe.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => carteDe('Mes médicaments du jour'), titre: 'Les médicaments du jour',
+    texte: 'Vos médicaments, rangés par moment : matin, midi, soir, coucher, si besoin. Touchez un médicament quand vous l’avez pris : la case se coche. Touchez-le encore pour la décocher.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.tout-pris', titre: 'Tout cocher d’un coup',
+    texte: 'Ce bouton coche tous les médicaments du moment en une fois. Quand tout est pris, le moment se replie en une seule ligne ; la toucher rouvre la liste.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => carteDe('Mes rendez-vous'), titre: 'Les rendez-vous',
+    texte: '« Ajouter » pour noter un rendez-vous. Touchez un rendez-vous pour le corriger ; la croix le retire. Les rendez-vous passés restent dans une liste repliée, en dessous.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '[data-action="nav:fiche"]', titre: 'Plus bas sur l’accueil',
+    texte: 'Ma fiche de sortie, Mes documents et l’Espace soignant. Chacun a son chapitre dans cette visite.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '[data-action="tabac-activer"]', titre: 'Le tabac, pour qui fume',
+    texte: 'Ce bouton ajoute sur l’accueil un compteur de cigarettes par jour. Le carnet ne fixe aucun objectif. On peut le retirer quand on veut.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.bouton-urgence', titre: 'Urgence, toujours en haut',
+    texte: 'Sur tous les écrans : le 15, le 112 et le numéro de votre service. Il a son chapitre plus loin.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '[data-action="ouvrir:reglages"]', titre: 'Les trois points',
+    texte: 'Les réglages : la sauvegarde du carnet, les couleurs, et cette visite pour la refaire. Chapitre à la fin.' },
+
+  { chapitre: 'Poids', vue: 'poids', cible: '.retour', titre: 'Revenir à l’accueil',
+    texte: 'Sur chaque écran, ce bouton ramène à l’accueil. Le geste « retour » du téléphone fait pareil.' },
+  { chapitre: 'Poids', vue: 'poids', cible: () => document.querySelector('svg.courbe')?.closest('.carte'), titre: 'La courbe',
+    preparer: () => { const p = [...document.querySelectorAll('svg.courbe .point')].pop(); const l = document.getElementById('lecture-courbe'); if (p && l) { p.classList.add('choisi'); l.textContent = p.dataset.lecture; l.classList.add('lue'); } },
+    texte: 'Vos pesées, jour après jour. Touchez la courbe : la pesée la plus proche du doigt s’écrit en dessous. Les boutons du haut choisissent la période montrée. La ligne de référence est le poids écrit par votre médecin.' },
+  { chapitre: 'Poids', vue: 'poids', cible: () => carteDe('Ce que le médecin a écrit'), titre: 'Ce que le médecin a écrit',
+    texte: 'Votre poids de référence et la consigne de votre médecin, mot pour mot. Le carnet ne compare rien et ne donne aucune alerte : c’est vous et vos soignants qui jugez.' },
+  { chapitre: 'Poids', vue: 'poids', cible: () => carteDe('Noter une pesée'), titre: 'Noter un autre jour',
+    texte: 'Pour une pesée oubliée : choisissez la date, écrivez le poids. Une nouvelle pesée le même jour remplace l’ancienne.' },
+  { chapitre: 'Poids', vue: 'poids', cible: () => carteDe('Dernières pesées'), titre: 'Les dernières pesées',
+    texte: 'La liste de vos pesées. La croix retire une pesée notée par erreur.' },
+
+  { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: 'svg.bouteille', titre: 'La bouteille du jour',
+    texte: 'Elle contient votre limite de liquide du jour, écrite par votre médecin (ici 1,5 litre). Elle se vide un peu à chaque boisson notée, et repart pleine chaque nuit, à minuit.' },
+  { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: '.chiffres', titre: 'Ce qu’il reste',
+    texte: 'Ce qu’il reste à boire, en millilitres et en verres, ce que vous avez déjà bu, et votre limite. « Modifier », en haut de la carte, change la limite.' },
+  { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: '.choix-eau', titre: 'Ce que je bois',
+    texte: 'Si vous buvez une eau en bouteille, choisissez-la ici : le carnet compte aussi le sel qu’elle contient. Une eau absente de la liste peut être ajoutée avec son étiquette.' },
+  { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: '.recipients', titre: 'Noter une boisson',
+    texte: 'Touchez ce que vous venez de boire : tasse, verre, mug, bol, petite bouteille. Pour une autre quantité, écrivez-la juste en dessous.' },
+  { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: '.journal-boissons', titre: 'Les boissons du jour',
+    texte: 'Touchez une boisson pour la retirer si elle a été notée par erreur : le carnet demande d’abord confirmation.' },
+
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: () => document.querySelector('.page [data-action="ouvrir:consigne:sel_limite"]')?.closest('.carte'), titre: 'Ma limite de sel',
+    texte: 'La quantité de sel par jour écrite par votre médecin.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: '.recherche', titre: 'Chercher un aliment',
+    texte: 'Écrivez le nom d’un aliment, ou ouvrez une famille juste en dessous. Chaque aliment montre le sel qu’il contient pour 100 grammes.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', feuille: () => ({ type: 'aliment', arg: premierAliment() }), cible: '.feuille .calcul', titre: 'Le sel de ma portion',
+    preparer: () => { const b = document.querySelector('.feuille [data-action="portion:50"]')?.closest('[data-calcul]'); const champ = b?.querySelector('[data-entree="portion"]'); if (champ) { champ.value = '50'; calculerEtiquette(b); } },
+    texte: 'Toucher un aliment ouvre ce calcul. Écrivez votre portion ou touchez un poids : le carnet donne le sel qu’elle contient. Les chiffres viennent de la table Ciqual de l’Anses ; l’étiquette de votre produit fait foi.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: () => carteDe('Le sel dans les eaux'), titre: 'Le sel dans les eaux',
+    texte: 'Les eaux en bouteille, de la plus salée à la moins salée, pour un litre et pour un verre.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: '.bandeau.priorite', titre: 'Les repères',
+    texte: 'Plus bas : des repères généraux, comment lire le sel sur une étiquette, et des idées pour donner du goût. Vos consignes passent toujours avant ces repères.' },
+
+  { chapitre: 'Séances', vue: 'seances', cible: '.deux-gros', titre: 'Noter une séance',
+    texte: 'Après une séance d’activité, touchez « J’ai fait une séance » : le type, la durée, une remarque. Si vous n’avez pas pu, l’autre bouton permet de noter pourquoi, pour en parler au médecin.' },
+  { chapitre: 'Séances', vue: 'seances', cible: () => carteDe('Cette semaine'), titre: 'Cette semaine',
+    texte: 'Vos séances de la semaine, jour par jour.' },
+  { chapitre: 'Séances', vue: 'seances', cible: () => carteDe('Ce que dit ma fiche'), titre: 'Ce que dit ma fiche',
+    texte: 'Ce que votre fiche dit de l’activité : durée, nombre de séances par semaine, fréquence cardiaque, activités permises.' },
+  { chapitre: 'Séances', vue: 'seances', cible: () => carteDe('Mes dernières notes'), titre: 'Mes dernières notes',
+    texte: 'Vos dernières séances notées. La croix en retire une.' },
+
+  { chapitre: 'Médicaments', vue: 'medicaments', cible: () => document.querySelector('.page [data-action^="ouvrir:medicament:"]')?.closest('.carte'), titre: 'Mes médicaments',
+    texte: 'La liste de votre ordonnance : le nom, la dose, les moments, et à quoi sert le médicament, tel que le soignant l’a écrit. Touchez un médicament pour le modifier.' },
+  { chapitre: 'Médicaments', vue: 'medicaments', feuille: () => ({ type: 'medicament', arg: etat.medicaments[0]?.id }), cible: '.feuille form', titre: 'La fenêtre d’un médicament',
+    texte: 'Le nom, la dose, les moments de prise (dont Coucher et Si besoin), à quoi il sert, le médecin qui l’a prescrit, et une photo de la boîte pour la reconnaître. « Enregistrer » en bas de la fenêtre.' },
+  { chapitre: 'Médicaments', vue: 'medicaments', cible: '.page > .bouton.large[data-action="ouvrir:medicament"]', titre: 'Ajouter un médicament',
+    texte: 'Pour ajouter un médicament de votre ordonnance. Les médicaments s’ajoutent aussi en remplissant votre fiche.' },
+  { chapitre: 'Médicaments', vue: 'medicaments', cible: () => carteDe('En cas d’oubli'), titre: 'En cas d’oubli',
+    texte: 'Ce que votre médecin a écrit pour une prise oubliée. Le carnet ne donne pas de conseil à sa place.' },
+
+  { chapitre: 'Ma fiche', vue: 'fiche', cible: '[data-action="nav:remplir"]', titre: 'Remplir toute ma fiche',
+    texte: 'Le plus simple pour commencer : recopier votre fiche de sortie en une fois. Ce que vous tapez est gardé au fur et à mesure : vous pouvez arrêter et reprendre plus tard avec « Continuer ma fiche ».' },
+  { chapitre: 'Ma fiche', vue: 'fiche', cible: () => carteDe('Mes médecins'), titre: 'Mes médecins',
+    texte: 'Écrivez vos médecins une fois. Ensuite, pour dire qui a écrit une consigne ou prescrit un médicament, il suffit de toucher son nom.' },
+  { chapitre: 'Ma fiche', vue: 'fiche', cible: () => carteDe('Mon cœur'), titre: 'Les consignes, par thème',
+    texte: 'Touchez une ligne pour l’écrire ou la changer. Le carnet garde qui l’a écrite et quand. Il ne change jamais une consigne lui-même.' },
+  { chapitre: 'Ma fiche', vue: 'fiche', cible: () => carteDe('Mes contacts'), titre: 'Mes contacts',
+    texte: 'Le numéro de votre service, vos médecins. Un numéro de téléphone écrit ici se touche pour appeler.' },
+
+  { chapitre: 'Documents', vue: 'documents', cible: '[data-action="choisir-document"]', titre: 'Le coffre à documents',
+    texte: 'Ajoutez la photo ou le fichier d’une ordonnance, d’une prise de sang, d’un compte rendu. Vous lui donnez un nom et un classement. Les documents restent sur ce téléphone.' },
+  { chapitre: 'Documents', vue: 'documents', cible: () => carteDe('Bon à savoir'), titre: 'Bon à savoir',
+    texte: 'Comment ranger un document reçu par mail, et pourquoi garder les originaux : si le téléphone est perdu, les documents partent avec lui, sauf sauvegarde.' },
+
+  { chapitre: 'Espace soignant', vue: 'soignant', cible: () => carteDe('Fiches reçues'), titre: 'Les fiches reçues',
+    texte: 'Un soignant peut remplir votre fiche sur son ordinateur et vous la transmettre par un QR code ou un lien. Le carnet vous montre tout avant de l’ajouter, et la fiche reste rangée ici, telle qu’il l’a écrite.' },
+  { chapitre: 'Espace soignant', vue: 'soignant', cible: () => carteDe('Pour votre soignant'), titre: 'Pour votre soignant',
+    texte: 'L’adresse de la page soignant, à lui donner. Il n’a pas besoin du carnet, ni de compte.' },
+
+  { chapitre: 'Urgence', vue: 'aujourdhui', feuille: { type: 'urgence' }, cible: '.feuille .bloc', titre: 'En cas d’urgence',
+    texte: 'Le 15, le 112, et le numéro de votre service écrit sur votre fiche. Touchez un numéro pour appeler. Le carnet ne juge pas de l’urgence : dans le doute, appelez.' },
+
+  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Sauvegarde'), titre: 'La sauvegarde',
+    texte: 'Tout reste sur ce téléphone : aucun compte, aucun serveur. Si le téléphone est perdu, changé ou vidé, le carnet disparaît. Faites une sauvegarde de temps en temps et gardez le fichier ailleurs (mail, ordinateur). « Reprendre une sauvegarde » la remet sur un nouveau téléphone.' },
+  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Couleurs'), titre: 'Les couleurs',
+    texte: 'Quatre jeux de couleurs, au choix. Cela ne change rien à ce qui est écrit.' },
+  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: '[data-action="visite"]', titre: 'Refaire la visite',
+    texte: 'Cette visite se relance d’ici, quand vous voulez.' },
+
+  { chapitre: 'Fin', vue: 'aujourdhui', titre: 'Fin de la visite',
+    texte: 'Pour commencer votre carnet : « Remplir ma fiche » sur l’accueil. Pour essayer d’abord : « Voir un exemple ». La visite se refait depuis les trois points, en haut à droite.' },
+];
+
+const CHAPITRES_VISITE = [...new Set(ETAPES_VISITE.map((e) => e.chapitre))];
+
+/** Les guillemets français ne restent jamais seuls en bout de ligne. */
+const insecable = (t) => t.replace(/« /g, '« ').replace(/ »/g, ' »');
+
+function demarrerVisite() {
+  if (visite) return;
+  visite = {
+    etape: 0, etat, photos, vue: ui.vue, defilement: window.scrollY,
+    ui: { periode: ui.periode, recherche: ui.recherche, rechercheEau: ui.rechercheEau, famillesOuvertes: ui.famillesOuvertes, themesOuverts: ui.themesOuverts, momentsOuverts: ui.momentsOuverts },
+  };
+  etat = store.etatExemple(aujourdhui());
+  photos = new Map();
+  Object.assign(ui, { periode: 30, recherche: '', rechercheEau: '', famillesOuvertes: new Set(), themesOuverts: new Set(['coeur']), momentsOuverts: new Set() });
+  // Lancée depuis Réglages : l'étape « fenêtre » de l'historique devient celle de la visite.
+  if (feuilleDansHistorique) { feuilleDansHistorique = false; history.replaceState({ visite: true }, '', location.href); }
+  else history.pushState({ visite: true }, '', location.href);
+  visiteDansHistorique = true;
+  allerEtape(0);
+}
+
+function allerEtape(i) {
+  const e = ETAPES_VISITE[i];
+  const autreEcran = ui.vue !== e.vue;
+  visite.etape = i;
+  ui.vue = e.vue;
+  const f = typeof e.feuille === 'function' ? e.feuille() : e.feuille;
+  // La même fenêtre d'une étape à l'autre (Réglages) n'est pas rouverte : elle garde son défilement.
+  ui.feuille = !f ? null : ui.feuille && ui.feuille.type === f.type && ui.feuille.arg === f.arg ? ui.feuille : { ...f };
+  ui.erreur = '';
+  if (autreEcran) window.scrollTo(0, 0);
+  rendre(); // rendre() pose la bulle de l'étape
+}
+
+/** Arrête la visite et remet le vrai carnet, l'écran et les réglages d'affichage d'avant. */
+function finirVisite() {
+  if (!visite) return;
+  const avant = visite;
+  visite = null;
+  etat = avant.etat;
+  photos = avant.photos;
+  Object.assign(ui, avant.ui, { vue: avant.vue, feuille: null, erreur: '' });
+  document.getElementById('visite')?.remove();
+  document.getElementById('app').inert = false;
+  if (visiteDansHistorique) { visiteDansHistorique = false; retraitEnCours = true; history.back(); }
+  rendre();
+  window.scrollTo(0, avant.defilement);
+}
+
+function cibleDeLEtape(e) {
+  if (!e.cible) return null;
+  return (typeof e.cible === 'function' ? e.cible() : document.querySelector(e.cible)) ?? null;
+}
+
+/** Dessine la bulle et l'éclairage de l'étape en cours, par-dessus l'écran. */
+function poserVisite() {
+  if (!visite) return;
+  const i = visite.etape;
+  const e = ETAPES_VISITE[i];
+  const app = document.getElementById('app');
+  app.inert = true;
+  e.preparer?.();
+  let calque = document.getElementById('visite');
+  if (!calque) { calque = document.createElement('div'); calque.id = 'visite'; calque.className = 'visite'; document.body.append(calque); }
+  const cible = cibleDeLEtape(e);
+  const derniere = i === ETAPES_VISITE.length - 1;
+  calque.innerHTML = `<div class="visite-ombre"></div><div class="visite-ombre"></div><div class="visite-ombre"></div><div class="visite-ombre"></div><div class="visite-trou"></div>
+    <div class="visite-bulle" role="dialog" aria-modal="true" aria-labelledby="visite-titre">
+      <div class="visite-tete">
+        <select data-visite-chapitre aria-label="Aller à un chapitre de la visite">${CHAPITRES_VISITE.map((c) => `<option ${c === e.chapitre ? 'selected' : ''}>${ech(c)}</option>`).join('')}</select>
+        <span class="visite-compte">${i + 1} / ${ETAPES_VISITE.length}</span>
+      </div>
+      <h2 id="visite-titre" tabindex="-1">${ech(e.titre)}</h2>
+      <p>${insecable(ech(e.texte))}</p>
+      <div class="visite-boutons">
+        <button class="bouton secondaire" data-visite="precedent" ${i === 0 ? 'disabled' : ''}>Précédent</button>
+        <button class="bouton" data-visite="suivant">${derniere ? 'Terminer' : 'Suivant'}</button>
+      </div>
+      ${derniere ? '' : '<button class="lien-discret" data-visite="quitter">Quitter la visite</button>'}
+    </div>`;
+  visite.cible = cible;
+  // La bulle va en bas de l'écran : l'élément montré est amené au-dessus d'elle, en entier s'il tient.
+  if (cible) {
+    const bulle = calque.querySelector('.visite-bulle');
+    bulle.classList.add('en-bas');
+    const place = window.innerHeight - bulle.offsetHeight - 36;
+    cible.style.scrollMarginTop = '12px';
+    cible.style.scrollMarginBottom = `${bulle.offsetHeight + 24}px`;
+    cible.scrollIntoView({ block: cible.offsetHeight > place ? 'start' : 'nearest' });
+  }
+  placerVisite();
+  // L'écran peut encore bouger un peu (polices, défilement doux) : on recale l'éclairage.
+  requestAnimationFrame(placerVisite);
+  setTimeout(placerVisite, 300);
+  calque.querySelector('#visite-titre').focus({ preventScroll: true });
+}
+
+/** Place l'éclairage sur l'élément montré, et la bulle du côté où il y a de la place. */
+function placerVisite() {
+  const calque = document.getElementById('visite');
+  if (!visite || !calque) return;
+  const trou = calque.querySelector('.visite-trou');
+  const bulle = calque.querySelector('.visite-bulle');
+  const cible = visite.cible && visite.cible.isConnected ? visite.cible : null;
+  calque.classList.toggle('sans-cible', !cible);
+  if (!cible) { bulle.classList.remove('en-haut', 'en-bas'); return; }
+  const r = cible.getBoundingClientRect();
+  const marge = 6;
+  let haut = Math.max(4, r.top - marge);
+  let bas = Math.min(window.innerHeight - 4, r.bottom + marge);
+  // En bas de page (ou dans une fenêtre posée en bas), l'élément ne peut pas toujours remonter au-dessus de la bulle :
+  // elle va alors du côté où l'élément reste le plus visible.
+  const hauteurBulle = bulle.offsetHeight + 12;
+  const vuSiBulleEnBas = Math.min(bas, window.innerHeight - hauteurBulle - 8) - haut;
+  const vuSiBulleEnHaut = bas - Math.max(haut, hauteurBulle + 8);
+  // Un élément plus haut que la place libre est montré par son début : la bulle reste en bas.
+  const tropHaut = r.height > window.innerHeight - hauteurBulle - 20 && r.top < window.innerHeight - hauteurBulle - 60;
+  const enBas = tropHaut || vuSiBulleEnBas >= vuSiBulleEnHaut;
+  bulle.classList.toggle('en-bas', enBas);
+  bulle.classList.toggle('en-haut', !enBas);
+  // L'éclairage s'arrête au bord de la bulle : un élément très haut n'est montré qu'en partie, jamais sous la bulle.
+  if (enBas) bas = Math.min(bas, window.innerHeight - hauteurBulle - 8);
+  else haut = Math.max(haut, hauteurBulle + 8);
+  const gauche = Math.max(4, r.left - marge);
+  const droite = Math.min(window.innerWidth - 4, r.right + marge);
+  bas = Math.max(haut, bas);
+  Object.assign(trou.style, { top: `${haut}px`, left: `${gauche}px`, width: `${droite - gauche}px`, height: `${bas - haut}px` });
+  // Quatre bandes sombres autour de l'élément (une ombre géante ne s'affiche pas partout).
+  const [o1, o2, o3, o4] = calque.querySelectorAll('.visite-ombre');
+  Object.assign(o1.style, { top: '0', left: '0', right: '0', height: `${haut}px`, bottom: 'auto', width: 'auto' });
+  Object.assign(o2.style, { top: `${bas}px`, left: '0', right: '0', bottom: '0', height: 'auto', width: 'auto' });
+  Object.assign(o3.style, { top: `${haut}px`, left: '0', width: `${gauche}px`, height: `${bas - haut}px`, right: 'auto', bottom: 'auto' });
+  Object.assign(o4.style, { top: `${haut}px`, left: `${droite}px`, right: '0', height: `${bas - haut}px`, width: 'auto', bottom: 'auto' });
+}
+
+function actionVisite(quoi) {
+  if (!visite) return;
+  if (quoi === 'quitter') finirVisite();
+  else if (quoi === 'precedent' && visite.etape > 0) allerEtape(visite.etape - 1);
+  else if (quoi === 'suivant') { if (visite.etape < ETAPES_VISITE.length - 1) allerEtape(visite.etape + 1); else finirVisite(); }
+}
+
+document.addEventListener('change', (evenement) => {
+  if (!visite || !evenement.target.matches('[data-visite-chapitre]')) return;
+  allerEtape(ETAPES_VISITE.findIndex((e) => e.chapitre === evenement.target.value));
+});
+window.addEventListener('resize', placerVisite);
 
 // ---------- Assemblage ----------
 
@@ -1856,6 +2138,7 @@ function rendre({ garderSaisie = false } = {}) {
     (document.querySelector('.feuille .erreur') ?? document.querySelector('.page .erreur'))?.scrollIntoView({ block: 'nearest' });
   }
   suivreFeuilleDansHistorique();
+  if (visite) poserVisite();
 }
 
 function aller(vue) {
@@ -1922,6 +2205,7 @@ function lireCourbe(svg, evenement) {
 }
 
 document.addEventListener('click', (evenement) => {
+  if (visite) { const b = evenement.target.closest('[data-visite]'); if (b) actionVisite(b.dataset.visite); return; }
   const courbe = evenement.target.closest('svg.courbe');
   if (courbe) { lireCourbe(courbe, evenement); return; }
   const voile = evenement.target.closest('[data-voile]');
@@ -2018,6 +2302,7 @@ document.addEventListener('click', (evenement) => {
   else if (action === 'suppr-poids') { if (confirm(`Retirer la pesée du ${dateCourte(a)} ?`)) tenter(() => store.retirerPoids(etat, a)); }
   else if (action === 'suppr-rdv') { if (confirm('Retirer ce rendez-vous ?')) tenter(() => store.retirerRendezVous(etat, a)); }
   else if (action === 'arreter-med') { if (confirm('Retirer ce médicament de la liste du jour ? Les prises déjà cochées sont conservées.')) tenter(() => store.arreterMedicament(etat, a, jour)); }
+  else if (action === 'visite') demarrerVisite();
   else if (action === 'exemple') { if (carnetSansRien()) tenter(() => store.etatExemple(jour)); }
   else if (action === 'effacer-exemple') {
     // Version 28 : seul ce qui vient de l'exemple est retiré ; ce que la personne a noté elle-même reste (documents compris).
@@ -2290,6 +2575,7 @@ document.addEventListener('input', (evenement) => {
 });
 
 document.addEventListener('keydown', (evenement) => {
+  if (visite) { if (evenement.key === 'Escape') finirVisite(); return; }
   if (evenement.key === 'Escape' && ui.feuille) fermerFeuille();
 });
 
@@ -2310,7 +2596,7 @@ if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(locatio
 }
 
 // Carnet rechargé alors qu'une fenêtre était ouverte : l'étape « fenêtre » restée dans l'historique est retirée.
-if (history.state?.feuille) { retraitEnCours = true; history.back(); }
+if (history.state?.feuille || history.state?.visite) { retraitEnCours = true; history.back(); }
 rendre();
 notePremierUsage(); // carnets remplis avant la version 28 : le premier rappel de sauvegarde part de leur première ouverture
 traiterReception().then(() => { if (ui.feuille) rendre(); });
@@ -2320,7 +2606,7 @@ depot.toutes().then((lues) => { photos = lues; if (lues.size) rendre(); }).catch
 // l'appli est restée ouverte toute la nuit. On ne redessine que si la date a changé et qu'aucune feuille n'est ouverte,
 // pour ne jamais effacer une saisie en cours. « Remplir ma fiche » garde de toute façon son brouillon.
 function siNouveauJour() {
-  if (document.hidden || ui.feuille || ui.vue === 'remplir') return;
+  if (document.hidden || visite || ui.feuille || ui.vue === 'remplir') return;
   if (ui.jourAffiche && ui.jourAffiche !== aujourdhui()) rendre();
 }
 document.addEventListener('visibilitychange', siNouveauJour);

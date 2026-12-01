@@ -639,3 +639,32 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
   flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 999px;
   background: var(--primaire-clair); color: var(--primaire-fonce); font-weight: 700; font-size: 0.9rem; text-decoration: none;
 }
+
+/* ---------- Version 31 : visite guidée ----------
+   Le calque couvre tout l'écran et prend les touchers. Le « trou » éclaire l'élément montré : son ombre immense
+   assombrit le reste. La bulle se met en bas si l'élément est en haut de l'écran, et inversement. */
+.visite { position: fixed; inset: 0; z-index: 50; }
+.visite-ombre { position: fixed; background: rgba(14, 22, 30, 0.62); }
+.visite-trou { position: fixed; box-sizing: border-box; border: 3px solid #fff; border-radius: 14px; pointer-events: none; }
+.visite.sans-cible { background: rgba(14, 22, 30, 0.62); }
+.visite.sans-cible .visite-trou, .visite.sans-cible .visite-ombre { display: none; }
+.visite-bulle {
+  position: fixed; left: 12px; right: 12px; max-width: 520px; margin: 0 auto; max-height: 46vh; overflow-y: auto;
+  background: var(--carte); color: var(--encre); border-radius: var(--rayon); padding: 16px 18px 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.visite-bulle.en-bas { bottom: calc(12px + env(safe-area-inset-bottom)); }
+.visite-bulle.en-haut { top: calc(12px + env(safe-area-inset-top)); }
+.visite.sans-cible .visite-bulle { top: 50%; transform: translateY(-50%); max-height: 80vh; }
+.visite-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.visite-tete select {
+  flex: 1; min-width: 0; font: inherit; font-size: 0.95rem; font-weight: 650; color: var(--primaire-fonce);
+  background: var(--primaire-clair); border: 0; border-radius: 10px; padding: 8px 10px; min-height: 40px;
+}
+.visite-compte { color: var(--encre-douce); font-size: 0.9rem; font-weight: 600; white-space: nowrap; }
+.visite-bulle h2 { font-size: 1.2rem; margin: 4px 0 6px; outline: none; }
+.visite-bulle p { font-size: 1.05rem; line-height: 1.45; margin: 0; }
+.visite-boutons { display: flex; gap: 10px; margin-top: 14px; }
+.visite-boutons .bouton { flex: 1; }
+.visite-boutons .bouton:disabled { opacity: 0.45; }
+.visite-bulle .lien-discret { display: block; margin: 6px auto 0; padding: 8px 4px; }
