@@ -682,3 +682,6 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
 .avertissement-essai { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: var(--rayon-petit); background: var(--ambre-clair); color: var(--encre); font-size: 0.92rem; line-height: 1.45; }
 .avertissement-essai svg { flex: none; color: var(--ambre); margin-top: 2px; }
 a.bouton { text-decoration: none; }
+/* Version 34 : les gestes de chaque navigateur Android. */
+.bloc-installation h4 { font-size: 0.98rem; margin: 14px 0 4px; }
+.bloc-installation .lien-a-copier { margin-top: 8px; }

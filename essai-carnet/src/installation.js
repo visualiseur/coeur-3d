@@ -93,16 +93,57 @@ function blocIntegre({ appli, iphone }) {
   </div>`;
 }
 
-function blocAndroid({ bouton }) {
+/**
+ * Le navigateur d'un téléphone Android (version 34) : 'samsung', 'firefox', 'chrome' ou 'autre'.
+ * Un Samsung ouvre souvent les liens dans Samsung Internet, qui n'a pas les trois points de Chrome : un soignant n'y a
+ * pas trouvé comment installer le carnet. Chaque navigateur a donc ses propres gestes.
+ */
+export function navigateurAndroid(texte = ua()) {
+  if (/SamsungBrowser/i.test(texte)) return 'samsung';
+  if (/Firefox/i.test(texte)) return 'firefox';
+  if (/EdgA|OPR\/|Opera|MiuiBrowser|XiaoMi|HuaweiBrowser|HeyTapBrowser|YaBrowser|UCBrowser|DuckDuckGo|; wv\)/i.test(texte)) return 'autre';
+  if (/Chrome\//.test(texte)) return 'chrome';
+  return 'autre';
+}
+const NOM_NAVIGATEUR = { samsung: 'Samsung Internet', firefox: 'Firefox', chrome: 'Chrome', autre: '' };
+
+const gestesChrome = () => `<h4>Avec Chrome</h4>${etapes([
+  'Touchez les <b>trois points</b> (⋮), en haut à droite.',
+  'Touchez <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b>, puis <b>« Installer »</b>.',
+])}`;
+
+const gestesSamsung = () => `<h4>Avec Samsung Internet</h4>
+  <p class="discret">Le navigateur des téléphones Samsung (en général une icône violette avec une planète). Il n’a pas de trois points : son menu, ce sont <b>trois traits</b>.</p>
+  ${etapes([
+    'Si une petite icône de <b>téléchargement</b> (flèche vers le bas) apparaît dans la barre d’adresse, touchez-la, puis <b>« Installer »</b>. C’est fini.',
+    'Sinon, touchez le menu : les <b>trois traits</b> (≡), <b>en bas à droite</b> de l’écran (en haut si la barre d’adresse a été mise en haut). Si la barre a disparu, faites glisser la page un peu vers le bas pour la faire revenir.',
+    'Touchez <b>« Ajouter la page à »</b> (ou « Ajouter à »), puis <b>« Écran d’accueil »</b>, puis <b>« Ajouter »</b>.',
+  ])}`;
+
+const gestesFirefox = () => `<h4>Avec Firefox</h4>${etapes([
+  'Touchez les <b>trois points</b> (⋮), en haut ou en bas à droite.',
+  'Touchez <b>« Installer »</b> ou <b>« Ajouter à l’écran d’accueil »</b>.',
+])}`;
+
+/** Le plus sûr si les menus ne correspondent pas : passer par Chrome. */
+const versChrome = () => `<h4>Si vous ne trouvez pas : passez par Chrome</h4>
+  <p class="discret">Chrome est installé sur presque tous les téléphones Android. Ce bouton y ouvre le carnet ; suivez ensuite les gestes « Avec Chrome ».</p>
+  <div class="rangee"><a class="bouton secondaire" href="${ech(lienVersChrome())}">Ouvrir dans Chrome</a><button class="bouton neutre" type="button" data-action="copier-adresse-carnet">Copier le lien</button></div>
+  <textarea class="lien-a-copier" readonly rows="2" aria-label="Lien du carnet">${ech(adresseCarnet())}</textarea>`;
+
+function blocAndroid({ bouton, surAndroid }) {
+  const nav = surAndroid ? navigateurAndroid() : '';
+  // Les gestes du navigateur de la personne d'abord ; sans le savoir (page lue ailleurs), Chrome puis Samsung Internet.
+  const gestes = nav === 'samsung' ? [gestesSamsung(), gestesChrome()]
+    : nav === 'firefox' ? [gestesFirefox(), gestesChrome()]
+    : nav === 'chrome' ? [gestesChrome(), gestesSamsung()]
+    : [gestesChrome(), gestesSamsung()];
   return `<div class="bloc-installation" data-cas="android">
     <h3>Android (Samsung, Xiaomi, Pixel…)</h3>
-    ${bouton ? '<button class="bouton large" type="button" data-action="installer-carnet">Installer le carnet</button><p class="discret">Le téléphone demande de confirmer : touchez « Installer ».</p><p class="discret" style="margin-top:8px">Si le bouton ne fait rien :</p>' : ''}
-    ${etapes([
-      'Ouvrez le lien du carnet dans <b>Chrome</b>.',
-      'Touchez les <b>trois points</b> (⋮), en haut à droite.',
-      'Touchez <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b>, puis <b>« Installer »</b>.',
-    ])}
-    <p class="discret">Avec Samsung Internet : le menu (≡) en bas, puis « Ajouter la page à », puis « Écran d’accueil ».</p>
+    ${NOM_NAVIGATEUR[nav] ? `<p>Vous utilisez <b>${NOM_NAVIGATEUR[nav]}</b>.</p>` : surAndroid ? '<p>Votre navigateur n’est pas l’un des plus courants : le plus simple est d’ouvrir le carnet dans Chrome (bouton plus bas).</p>' : ''}
+    ${bouton ? '<button class="bouton large" type="button" data-action="installer-carnet">Installer le carnet</button><p class="discret">Le téléphone demande de confirmer : touchez « Installer ». Si le bouton ne fait rien, suivez les gestes ci-dessous.</p>' : ''}
+    ${gestes.join('')}
+    ${nav === 'chrome' ? '' : versChrome()}
   </div>`;
 }
 
@@ -135,7 +176,7 @@ export function explicationsInstallation({ tout = false } = {}) {
   const blocs = [];
   if (cas === 'installe') blocs.push(`<div class="bloc-installation"><h3>${ic('coche', 20)} Le carnet est installé</h3><p>Vous l’avez ouvert par son icône : il n’y a rien d’autre à faire.</p></div>`);
   if (cas === 'integre') blocs.push(blocIntegre({ appli: navigateurIntegre(), iphone }));
-  const android = blocAndroid({ bouton: cas === 'android' && peutProposer() });
+  const android = blocAndroid({ bouton: cas === 'android' && peutProposer(), surAndroid: estAndroid() && cas !== 'integre' });
   if (iphone) blocs.push(blocIphone(), ...(tout ? [android] : []));
   else if (estAndroid()) blocs.push(android, ...(tout ? [blocIphone()] : []));
   else blocs.push(android, blocIphone());
