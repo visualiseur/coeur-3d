@@ -1843,33 +1843,64 @@ let visiteDansHistorique = false;
 const carteDe = (titre) => [...document.querySelectorAll('.page .carte, .feuille .carte')].find((c) => c.querySelector('h2')?.textContent.trim().startsWith(titre));
 const premierAliment = () => FAMILLES_SEL[0].aliments[0].code;
 
+/**
+ * Le carnet montré pendant la visite : l'exemple fictif, avec plus de choses dedans (version 31)
+ * pour que chaque écran ait de quoi se voir : séances faites et pas faites, tabac de la semaine, rendez-vous passés,
+ * documents rangés, une fiche reçue d'un soignant avec un médicament « si besoin ». Il n'existe qu'en mémoire.
+ */
+function etatDeVisite() {
+  const j = aujourdhui();
+  const quand = `${j}T08:00:00`;
+  const jour = (n) => ajouterJours(j, n);
+  let e = store.etatExemple(j);
+  e = store.noterSeance(e, { date: j, fait: true, type: 'Gymnastique douce', duree: '20' }, quand);
+  e = store.noterSeance(e, { date: jour(-2), fait: true, type: 'Vélo', duree: '20', ressenti: 'Un peu difficile' }, quand);
+  e = store.noterSeance(e, { date: jour(-5), fait: true, type: 'Marche', duree: '40' }, quand);
+  e = store.noterSeance(e, { date: jour(-8), fait: true, type: 'Séance au centre', duree: '45' }, quand);
+  e = store.noterSeance(e, { date: jour(-10), fait: false, raison: 'Météo' }, quand);
+  e = store.noterSeance(e, { date: jour(-12), fait: true, type: 'Marche', duree: '30' }, quand);
+  e = store.boire(e, j, 150, quand);
+  e = store.ajouterRendezVous(e, { date: jour(25), heure: '09:00', avec: 'Prise de sang (exemple)', lieu: 'Laboratoire' }, quand);
+  e = store.ajouterRendezVous(e, { date: jour(-6), heure: '14:00', avec: 'Kinésithérapeute (exemple)', lieu: 'Cabinet' }, quand);
+  e = store.ajouterRendezVous(e, { date: jour(-15), heure: '11:15', avec: 'Médecin traitant (exemple)', lieu: 'Cabinet' }, quand);
+  [9, 8, 8, 7, 6, 6, 4].forEach((n, i) => { e = store.noterCigarettes(e, jour(i - 6), n, quand); });
+  [-2, -1, 0].forEach((n) => { e = store.basculerSubstitut(e, jour(n), quand); });
+  e = store.activerSuiviTabac(e, false);
+  e = store.ajouterDocument(e, { id: 'doc-visite-1', titre: 'Ordonnance du cardiologue (exemple)', categorie: 'Ordonnance', date: jour(-20), type: 'application/pdf', nomFichier: 'ordonnance.pdf', taille: 184000 }, quand);
+  e = store.ajouterDocument(e, { id: 'doc-visite-2', titre: 'Prise de sang (exemple)', categorie: 'Prise de sang', date: jour(-9), type: 'image/jpeg', nomFichier: 'prise-de-sang.jpg', taille: 950000 }, quand);
+  e = store.recevoirConsignes(e, {
+    auteur: 'Dr Essai 1 (exemple)', date: jour(-4), reevaluerLe: '',
+    consignes: [{ id: 'activites_autorisees', valeur: 'Marche, vélo d’appartement, gymnastique douce' }],
+    medicaments: [{ nom: 'Médicament D (exemple)', dose: '1 bouffée', moments: { besoin: true }, aQuoiCaSert: 'Ici, la ligne écrite par le soignant.' }],
+  }, quand);
+  return store.marquerReceptionVue(e);
+}
+
+// Chaque chapitre part de l'accueil : on montre d'abord le bouton qui y mène, puis ce qu'il ouvre.
+// tabac : vrai si le suivi du tabac est affiché sur l'accueil à cette étape.
 const ETAPES_VISITE = [
   { chapitre: 'Bienvenue', vue: 'aujourdhui', titre: 'Visite guidée du carnet',
     texte: 'Cette visite montre chaque partie du carnet, sur un carnet d’exemple inventé. Rien n’est enregistré pendant la visite, et votre carnet n’est pas touché. « Suivant » pour avancer, « Précédent » pour revenir, ou choisissez un chapitre en haut. « Quitter la visite » l’arrête à tout moment.' },
 
-  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.accueil', titre: 'La date du jour',
-    texte: 'Tout ce que vous cochez et notez sur l’accueil compte pour aujourd’hui. Le carnet passe au jour suivant à minuit : la bouteille se remplit, les cases se décochent.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.accueil', titre: 'L’accueil et la date du jour',
+    texte: 'L’accueil s’ouvre en premier. Tout ce que vous cochez et notez ici compte pour aujourd’hui. Le carnet passe au jour suivant à minuit : la bouteille se remplit, les cases se décochent.' },
   { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.tuiles-accueil', titre: 'Les quatre grands boutons',
-    texte: 'Poids, Alimentation, Liquides et Séances. Chacun montre l’essentiel du jour. Touchez-en un pour ouvrir son écran.' },
+    texte: 'Poids, Alimentation, Liquides et Séances. Chacun montre l’essentiel du jour et ouvre son écran. Chacun a son chapitre dans cette visite.' },
   { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => carteDe('Mon poids'), titre: 'Noter son poids',
-    texte: 'Écrivez votre poids du jour et touchez « Noter ». Une fois noté, ce cadre disparaît jusqu’au lendemain. Le bouton Poids, en haut, ouvre la courbe.' },
+    texte: 'Écrivez votre poids du jour et touchez « Noter ». Une fois noté, ce cadre disparaît jusqu’au lendemain.' },
   { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => carteDe('Mes médicaments du jour'), titre: 'Les médicaments du jour',
     texte: 'Vos médicaments, rangés par moment : matin, midi, soir, coucher, si besoin. Touchez un médicament quand vous l’avez pris : la case se coche. Touchez-le encore pour la décocher.' },
   { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.tout-pris', titre: 'Tout cocher d’un coup',
     texte: 'Ce bouton coche tous les médicaments du moment en une fois. Quand tout est pris, le moment se replie en une seule ligne ; la toucher rouvre la liste.' },
-  { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => carteDe('Mes rendez-vous'), titre: 'Les rendez-vous',
-    texte: '« Ajouter » pour noter un rendez-vous. Touchez un rendez-vous pour le corriger ; la croix le retire. Les rendez-vous passés restent dans une liste repliée, en dessous.' },
-  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '[data-action="nav:fiche"]', titre: 'Plus bas sur l’accueil',
-    texte: 'Ma fiche de sortie, Mes documents et l’Espace soignant. Chacun a son chapitre dans cette visite.' },
-  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '[data-action="tabac-activer"]', titre: 'Le tabac, pour qui fume',
-    texte: 'Ce bouton ajoute sur l’accueil un compteur de cigarettes par jour. Le carnet ne fixe aucun objectif. On peut le retirer quand on veut.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => document.querySelector('.aide-moment')?.previousElementSibling, titre: 'Si besoin',
+    texte: 'Un médicament à prendre seulement si besoin (ici, un exemple) a sa case à part. Cochez-la les jours où vous en avez pris. Le carnet ne dit jamais quand en prendre : c’est l’ordonnance qui le dit.' },
   { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.bouton-urgence', titre: 'Urgence, toujours en haut',
-    texte: 'Sur tous les écrans : le 15, le 112 et le numéro de votre service. Il a son chapitre plus loin.' },
-  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '[data-action="ouvrir:reglages"]', titre: 'Les trois points',
-    texte: 'Les réglages : la sauvegarde du carnet, les couleurs, et cette visite pour la refaire. Chapitre à la fin.' },
+    texte: 'Sur tous les écrans, en haut : le bouton Urgence, et à côté les trois points des réglages. Chacun a son chapitre.' },
 
+  { chapitre: 'Poids', vue: 'aujourdhui', cible: '.tuiles-accueil [data-action="nav:poids"]', titre: 'Le bouton Poids',
+    texte: 'Sur l’accueil, ce bouton ouvre l’écran du poids. Il montre déjà votre poids du jour, ou la dernière pesée s’il n’est pas encore noté.' },
   { chapitre: 'Poids', vue: 'poids', cible: '.retour', titre: 'Revenir à l’accueil',
-    texte: 'Sur chaque écran, ce bouton ramène à l’accueil. Le geste « retour » du téléphone fait pareil.' },
+    texte: 'Voici l’écran du poids. Sur chaque écran, ce bouton ramène à l’accueil. Le geste « retour » du téléphone fait pareil.' },
   { chapitre: 'Poids', vue: 'poids', cible: () => document.querySelector('svg.courbe')?.closest('.carte'), titre: 'La courbe',
     preparer: () => { const p = [...document.querySelectorAll('svg.courbe .point')].pop(); const l = document.getElementById('lecture-courbe'); if (p && l) { p.classList.add('choisi'); l.textContent = p.dataset.lecture; l.classList.add('lue'); } },
     texte: 'Vos pesées, jour après jour. Touchez la courbe : la pesée la plus proche du doigt s’écrit en dessous. Les boutons du haut choisissent la période montrée. La ligne de référence est le poids écrit par votre médecin.' },
@@ -1880,6 +1911,8 @@ const ETAPES_VISITE = [
   { chapitre: 'Poids', vue: 'poids', cible: () => carteDe('Dernières pesées'), titre: 'Les dernières pesées',
     texte: 'La liste de vos pesées. La croix retire une pesée notée par erreur.' },
 
+  { chapitre: 'Liquides et bouteille', vue: 'aujourdhui', cible: '.tuiles-accueil [data-action="nav:liquides"]', titre: 'Le bouton Liquides',
+    texte: 'Sur l’accueil, ce bouton ouvre la bouteille du jour. Il montre déjà ce qu’il vous reste à boire aujourd’hui.' },
   { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: 'svg.bouteille', titre: 'La bouteille du jour',
     texte: 'Elle contient votre limite de liquide du jour, écrite par votre médecin (ici 1,5 litre). Elle se vide un peu à chaque boisson notée, et repart pleine chaque nuit, à minuit.' },
   { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: '.chiffres', titre: 'Ce qu’il reste',
@@ -1889,66 +1922,111 @@ const ETAPES_VISITE = [
   { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: '.recipients', titre: 'Noter une boisson',
     texte: 'Touchez ce que vous venez de boire : tasse, verre, mug, bol, petite bouteille. Pour une autre quantité, écrivez-la juste en dessous.' },
   { chapitre: 'Liquides et bouteille', vue: 'liquides', cible: '.journal-boissons', titre: 'Les boissons du jour',
-    texte: 'Touchez une boisson pour la retirer si elle a été notée par erreur : le carnet demande d’abord confirmation.' },
+    texte: 'Ici, trois boissons notées aujourd’hui. Touchez-en une pour la retirer si elle a été notée par erreur : le carnet demande d’abord confirmation.' },
 
+  { chapitre: 'Alimentation', vue: 'aujourdhui', cible: '.tuiles-accueil [data-action="nav:alimentation"]', titre: 'Le bouton Alimentation',
+    texte: 'Sur l’accueil, ce bouton ouvre l’écran du sel dans les aliments. Il rappelle votre limite de sel par jour.' },
   { chapitre: 'Alimentation', vue: 'alimentation', cible: () => document.querySelector('.page [data-action="ouvrir:consigne:sel_limite"]')?.closest('.carte'), titre: 'Ma limite de sel',
     texte: 'La quantité de sel par jour écrite par votre médecin.' },
   { chapitre: 'Alimentation', vue: 'alimentation', cible: '.recherche', titre: 'Chercher un aliment',
     texte: 'Écrivez le nom d’un aliment, ou ouvrez une famille juste en dessous. Chaque aliment montre le sel qu’il contient pour 100 grammes.' },
   { chapitre: 'Alimentation', vue: 'alimentation', feuille: () => ({ type: 'aliment', arg: premierAliment() }), cible: '.feuille .calcul', titre: 'Le sel de ma portion',
-    preparer: () => { const b = document.querySelector('.feuille [data-action="portion:50"]')?.closest('[data-calcul]'); const champ = b?.querySelector('[data-entree="portion"]'); if (champ) { champ.value = '50'; calculerEtiquette(b); } },
+    preparer: () => { const b = document.querySelector('.feuille [data-calcul]'); const champ = b?.querySelector('[data-entree="portion"]'); if (champ) { champ.value = '50'; calculerEtiquette(b); } },
     texte: 'Toucher un aliment ouvre ce calcul. Écrivez votre portion ou touchez un poids : le carnet donne le sel qu’elle contient. Les chiffres viennent de la table Ciqual de l’Anses ; l’étiquette de votre produit fait foi.' },
   { chapitre: 'Alimentation', vue: 'alimentation', cible: () => carteDe('Le sel dans les eaux'), titre: 'Le sel dans les eaux',
     texte: 'Les eaux en bouteille, de la plus salée à la moins salée, pour un litre et pour un verre.' },
   { chapitre: 'Alimentation', vue: 'alimentation', cible: '.bandeau.priorite', titre: 'Les repères',
     texte: 'Plus bas : des repères généraux, comment lire le sel sur une étiquette, et des idées pour donner du goût. Vos consignes passent toujours avant ces repères.' },
 
+  { chapitre: 'Séances', vue: 'aujourdhui', cible: '.tuiles-accueil [data-action="nav:seances"]', titre: 'Le bouton Séances',
+    texte: 'Sur l’accueil, ce bouton ouvre vos séances d’activité. Il montre combien vous en avez faites cette semaine, à côté du nombre écrit sur votre fiche.' },
   { chapitre: 'Séances', vue: 'seances', cible: '.deux-gros', titre: 'Noter une séance',
-    texte: 'Après une séance d’activité, touchez « J’ai fait une séance » : le type, la durée, une remarque. Si vous n’avez pas pu, l’autre bouton permet de noter pourquoi, pour en parler au médecin.' },
+    texte: 'Deux boutons : « J’ai fait une séance », ou l’autre si vous n’avez pas pu la faire.' },
+  { chapitre: 'Séances', vue: 'seances', feuille: { type: 'seance', arg: 'fait' }, cible: '.feuille form', titre: 'J’ai fait une séance',
+    texte: 'La date (aujourd’hui d’office), ce que vous avez fait, la durée, comment vous l’avez ressentie, une remarque. Tout est facultatif sauf la date. « Enregistrer » en bas.' },
   { chapitre: 'Séances', vue: 'seances', cible: () => carteDe('Cette semaine'), titre: 'Cette semaine',
-    texte: 'Vos séances de la semaine, jour par jour.' },
+    texte: 'Vos séances de la semaine, jour par jour : les séances faites et celles que vous n’avez pas pu faire.' },
   { chapitre: 'Séances', vue: 'seances', cible: () => carteDe('Ce que dit ma fiche'), titre: 'Ce que dit ma fiche',
     texte: 'Ce que votre fiche dit de l’activité : durée, nombre de séances par semaine, fréquence cardiaque, activités permises.' },
+  { chapitre: 'Séances', vue: 'seances', cible: () => carteDe('Les semaines d’avant'), titre: 'Les semaines d’avant',
+    texte: 'Les semaines passées, pour voir le chemin parcouru ou en parler au médecin.' },
   { chapitre: 'Séances', vue: 'seances', cible: () => carteDe('Mes dernières notes'), titre: 'Mes dernières notes',
-    texte: 'Vos dernières séances notées. La croix en retire une.' },
+    texte: 'Vos dernières séances notées, faites ou non, avec la raison. La croix en retire une.' },
 
+  { chapitre: 'Médicaments', vue: 'aujourdhui', cible: '.page [data-action="nav:medicaments"]', titre: 'Aller à la liste',
+    texte: 'Sur l’accueil, « Liste », en haut de la carte des médicaments du jour, ouvre la liste complète de vos médicaments.' },
   { chapitre: 'Médicaments', vue: 'medicaments', cible: () => document.querySelector('.page [data-action^="ouvrir:medicament:"]')?.closest('.carte'), titre: 'Mes médicaments',
     texte: 'La liste de votre ordonnance : le nom, la dose, les moments, et à quoi sert le médicament, tel que le soignant l’a écrit. Touchez un médicament pour le modifier.' },
   { chapitre: 'Médicaments', vue: 'medicaments', feuille: () => ({ type: 'medicament', arg: etat.medicaments[0]?.id }), cible: '.feuille form', titre: 'La fenêtre d’un médicament',
     texte: 'Le nom, la dose, les moments de prise (dont Coucher et Si besoin), à quoi il sert, le médecin qui l’a prescrit, et une photo de la boîte pour la reconnaître. « Enregistrer » en bas de la fenêtre.' },
   { chapitre: 'Médicaments', vue: 'medicaments', cible: '.page > .bouton.large[data-action="ouvrir:medicament"]', titre: 'Ajouter un médicament',
-    texte: 'Pour ajouter un médicament de votre ordonnance. Les médicaments s’ajoutent aussi en remplissant votre fiche.' },
+    texte: 'Pour ajouter un médicament de votre ordonnance. Les médicaments s’ajoutent aussi en remplissant votre fiche, ou arrivent avec une fiche envoyée par un soignant.' },
   { chapitre: 'Médicaments', vue: 'medicaments', cible: () => carteDe('En cas d’oubli'), titre: 'En cas d’oubli',
     texte: 'Ce que votre médecin a écrit pour une prise oubliée. Le carnet ne donne pas de conseil à sa place.' },
 
+  { chapitre: 'Rendez-vous', vue: 'aujourdhui', cible: () => carteDe('Mes rendez-vous'), titre: 'Mes rendez-vous',
+    texte: 'Sur l’accueil, vos rendez-vous à venir, du plus proche au plus lointain. Touchez un rendez-vous pour le corriger ; la croix le retire.' },
+  { chapitre: 'Rendez-vous', vue: 'aujourdhui', feuille: { type: 'rdv' }, cible: '.feuille form', titre: 'Ajouter un rendez-vous',
+    texte: '« Ajouter », en haut de la carte, ouvre cette fenêtre : la date, l’heure, avec qui, où. Un rendez-vous déjà passé peut aussi être noté.' },
+  { chapitre: 'Rendez-vous', vue: 'aujourdhui', cible: '.rdv-passes', titre: 'Les rendez-vous passés',
+    preparer: () => { const d = document.querySelector('.rdv-passes'); if (d) d.open = true; },
+    texte: 'Un rendez-vous passé ne disparaît pas : il rejoint cette liste, repliée d’habitude. Touchez son titre pour l’ouvrir.' },
+
+  { chapitre: 'Tabac', vue: 'aujourdhui', cible: '[data-action="tabac-activer"]', titre: 'Suivre mon tabac',
+    texte: 'Pour qui fume, en bas de l’accueil. Le toucher ajoute sur l’accueil un compteur de cigarettes par jour. Qui ne fume pas n’y touche pas.' },
+  { chapitre: 'Tabac', vue: 'aujourdhui', tabac: true, cible: '.compteur-tabac', titre: 'Le compteur du jour',
+    texte: 'Voici la carte qui apparaît alors sur l’accueil. « + » à chaque cigarette, « – » pour en retirer une notée par erreur. « Aucune aujourd’hui » se note aussi.' },
+  { chapitre: 'Tabac', vue: 'aujourdhui', tabac: true, cible: '[data-action="tabac-substitut"]', titre: 'Le substitut',
+    texte: 'Cochez si vous avez utilisé un substitut aujourd’hui : patch, gomme, pastille, vapoteuse.' },
+  { chapitre: 'Tabac', vue: 'aujourdhui', tabac: true, cible: () => carteDe('Mon tabac')?.querySelector('.semaine-bloc'), titre: 'La semaine',
+    texte: 'Chaque jour de la semaine, avec le nombre noté. S veut dire substitut. Un jour vide veut dire « rien de noté », pas « zéro ». Le carnet ne fixe aucun objectif.' },
+  { chapitre: 'Tabac', vue: 'aujourdhui', tabac: true, cible: '[data-action="tabac-masquer"]', titre: 'Retirer de l’accueil',
+    texte: 'Pour ne plus afficher la carte. Ce qui est noté est gardé.' },
+
+  { chapitre: 'Ma fiche', vue: 'aujourdhui', cible: '[data-action="nav:fiche"]', titre: 'Ouvrir ma fiche',
+    texte: 'Sur l’accueil, plus bas, ce bouton ouvre votre fiche de sortie : tout ce que vos soignants ont écrit pour vous.' },
   { chapitre: 'Ma fiche', vue: 'fiche', cible: '[data-action="nav:remplir"]', titre: 'Remplir toute ma fiche',
     texte: 'Le plus simple pour commencer : recopier votre fiche de sortie en une fois. Ce que vous tapez est gardé au fur et à mesure : vous pouvez arrêter et reprendre plus tard avec « Continuer ma fiche ».' },
   { chapitre: 'Ma fiche', vue: 'fiche', cible: () => carteDe('Mes médecins'), titre: 'Mes médecins',
     texte: 'Écrivez vos médecins une fois. Ensuite, pour dire qui a écrit une consigne ou prescrit un médicament, il suffit de toucher son nom.' },
   { chapitre: 'Ma fiche', vue: 'fiche', cible: () => carteDe('Mon cœur'), titre: 'Les consignes, par thème',
-    texte: 'Touchez une ligne pour l’écrire ou la changer. Le carnet garde qui l’a écrite et quand. Il ne change jamais une consigne lui-même.' },
+    texte: 'Votre fiche est rangée par thème. Touchez une ligne pour l’écrire ou la changer.' },
+  { chapitre: 'Ma fiche', vue: 'fiche', feuille: { type: 'consigne', arg: 'fc_repos' }, cible: '.feuille', titre: 'Une consigne',
+    texte: 'Toucher une ligne ouvre cette fenêtre : la valeur écrite, qui l’a écrite (touchez un de vos médecins), quand, et la date à laquelle la revoir. Le carnet garde qui l’a écrite et quand ; il ne change jamais une consigne lui-même.' },
   { chapitre: 'Ma fiche', vue: 'fiche', cible: () => carteDe('Mes contacts'), titre: 'Mes contacts',
     texte: 'Le numéro de votre service, vos médecins. Un numéro de téléphone écrit ici se touche pour appeler.' },
 
-  { chapitre: 'Documents', vue: 'documents', cible: '[data-action="choisir-document"]', titre: 'Le coffre à documents',
-    texte: 'Ajoutez la photo ou le fichier d’une ordonnance, d’une prise de sang, d’un compte rendu. Vous lui donnez un nom et un classement. Les documents restent sur ce téléphone.' },
+  { chapitre: 'Documents', vue: 'aujourdhui', cible: '[data-action="nav:documents"]', titre: 'Ouvrir mes documents',
+    texte: 'Sur l’accueil, ce bouton ouvre le coffre à documents. Il dit combien de documents y sont rangés.' },
+  { chapitre: 'Documents', vue: 'documents', cible: '[data-action="choisir-document"]', titre: 'Ajouter un document',
+    texte: 'Choisissez la photo ou le fichier (PDF) d’une ordonnance, d’une prise de sang, d’un compte rendu. Vous lui donnez un nom, une date et un classement.' },
+  { chapitre: 'Documents', vue: 'documents', cible: () => carteDe('Ordonnance'), titre: 'Les documents rangés',
+    texte: 'Rangés par sorte de document (ici deux exemples). Touchez un document pour le voir en grand, l’enregistrer ailleurs, le renommer ou le retirer. Ils restent sur ce téléphone, lisibles même sans connexion.' },
   { chapitre: 'Documents', vue: 'documents', cible: () => carteDe('Bon à savoir'), titre: 'Bon à savoir',
     texte: 'Comment ranger un document reçu par mail, et pourquoi garder les originaux : si le téléphone est perdu, les documents partent avec lui, sauf sauvegarde.' },
 
+  { chapitre: 'Espace soignant', vue: 'aujourdhui', cible: '[data-action="nav:soignant"]', titre: 'Ouvrir l’espace soignant',
+    texte: 'Sur l’accueil, tout en bas, ce bouton ouvre l’espace soignant.' },
   { chapitre: 'Espace soignant', vue: 'soignant', cible: () => carteDe('Fiches reçues'), titre: 'Les fiches reçues',
-    texte: 'Un soignant peut remplir votre fiche sur son ordinateur et vous la transmettre par un QR code ou un lien. Le carnet vous montre tout avant de l’ajouter, et la fiche reste rangée ici, telle qu’il l’a écrite.' },
+    texte: 'Un soignant peut remplir votre fiche sur son ordinateur et vous la transmettre par un QR code ou un lien. Le carnet vous montre tout avant de l’ajouter, et la fiche reste rangée ici.' },
+  { chapitre: 'Espace soignant', vue: 'soignant', feuille: () => ({ type: 'fiche-recue', arg: etat.fichesRecues?.[0]?.id }), cible: '.feuille', titre: 'Une fiche reçue',
+    texte: 'Toucher une fiche la rouvre telle que le soignant l’a écrite : ses consignes, et ce qu’elle a changé dans vos médicaments (ici, un médicament « si besoin » ajouté).' },
   { chapitre: 'Espace soignant', vue: 'soignant', cible: () => carteDe('Pour votre soignant'), titre: 'Pour votre soignant',
     texte: 'L’adresse de la page soignant, à lui donner. Il n’a pas besoin du carnet, ni de compte.' },
 
+  { chapitre: 'Urgence', vue: 'aujourdhui', cible: '.bouton-urgence', titre: 'Le bouton Urgence',
+    texte: 'En haut de tous les écrans. Le toucher ouvre la page des numéros d’urgence.' },
   { chapitre: 'Urgence', vue: 'aujourdhui', feuille: { type: 'urgence' }, cible: '.feuille .bloc', titre: 'En cas d’urgence',
     texte: 'Le 15, le 112, et le numéro de votre service écrit sur votre fiche. Touchez un numéro pour appeler. Le carnet ne juge pas de l’urgence : dans le doute, appelez.' },
 
-  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Sauvegarde'), titre: 'La sauvegarde',
-    texte: 'Tout reste sur ce téléphone : aucun compte, aucun serveur. Si le téléphone est perdu, changé ou vidé, le carnet disparaît. Faites une sauvegarde de temps en temps et gardez le fichier ailleurs (mail, ordinateur). « Reprendre une sauvegarde » la remet sur un nouveau téléphone.' },
+  { chapitre: 'Réglages', vue: 'aujourdhui', cible: '[data-action="ouvrir:reglages"]', titre: 'Les trois points',
+    texte: 'En haut à droite de tous les écrans. Les toucher ouvre les réglages.' },
   { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Couleurs'), titre: 'Les couleurs',
     texte: 'Quatre jeux de couleurs, au choix. Cela ne change rien à ce qui est écrit.' },
-  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: '[data-action="visite"]', titre: 'Refaire la visite',
+  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: '.feuille [data-action="visite"]', titre: 'Refaire la visite',
     texte: 'Cette visite se relance d’ici, quand vous voulez.' },
+  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Sauvegarde'), titre: 'La sauvegarde',
+    texte: 'Tout reste sur ce téléphone : aucun compte, aucun serveur. Si le téléphone est perdu, changé ou vidé, le carnet disparaît. Faites une sauvegarde de temps en temps et gardez le fichier ailleurs (mail, ordinateur). « Reprendre une sauvegarde » la remet sur un nouveau téléphone.' },
 
   { chapitre: 'Fin', vue: 'aujourdhui', titre: 'Fin de la visite',
     texte: 'Pour commencer votre carnet : « Remplir ma fiche » sur l’accueil. Pour essayer d’abord : « Voir un exemple ». La visite se refait depuis les trois points, en haut à droite.' },
@@ -1965,7 +2043,7 @@ function demarrerVisite() {
     etape: 0, etat, photos, vue: ui.vue, defilement: window.scrollY,
     ui: { periode: ui.periode, recherche: ui.recherche, rechercheEau: ui.rechercheEau, famillesOuvertes: ui.famillesOuvertes, themesOuverts: ui.themesOuverts, momentsOuverts: ui.momentsOuverts },
   };
-  etat = store.etatExemple(aujourdhui());
+  etat = etatDeVisite();
   photos = new Map();
   Object.assign(ui, { periode: 30, recherche: '', rechercheEau: '', famillesOuvertes: new Set(), themesOuverts: new Set(['coeur']), momentsOuverts: new Set() });
   // Lancée depuis Réglages : l'étape « fenêtre » de l'historique devient celle de la visite.
@@ -1980,6 +2058,7 @@ function allerEtape(i) {
   const autreEcran = ui.vue !== e.vue;
   visite.etape = i;
   ui.vue = e.vue;
+  if (Boolean(etat.tabac?.actif) !== Boolean(e.tabac)) etat = store.activerSuiviTabac(etat, Boolean(e.tabac));
   const f = typeof e.feuille === 'function' ? e.feuille() : e.feuille;
   // La même fenêtre d'une étape à l'autre (Réglages) n'est pas rouverte : elle garde son défilement.
   ui.feuille = !f ? null : ui.feuille && ui.feuille.type === f.type && ui.feuille.arg === f.arg ? ui.feuille : { ...f };
