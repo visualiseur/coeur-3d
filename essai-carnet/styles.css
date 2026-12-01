@@ -668,3 +668,17 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
 .visite-boutons .bouton { flex: 1; }
 .visite-boutons .bouton:disabled { opacity: 0.45; }
 .visite-bulle .lien-discret { display: block; margin: 6px auto 0; padding: 8px 4px; }
+
+/* ---------- Version 33 : installation et avertissement « version d'essai » ---------- */
+.carte-installation { border: 2px solid var(--primaire-clair); }
+.carte-installation.integre { border-color: var(--corail); background: var(--corail-clair); }
+.bloc-installation { padding: 14px 0; border-top: 1px solid var(--trait); }
+.bloc-installation:first-child { border-top: 0; padding-top: 0; }
+.bloc-installation h3 { display: flex; align-items: center; gap: 8px; font-size: 1.08rem; margin: 0 0 8px; }
+.bloc-installation[data-cas="integre"] h3 { color: var(--corail); }
+.bloc-installation .rangee { margin: 10px 0 6px; }
+.bloc-installation p + p { margin-top: 6px; }
+.etapes-installation { margin: 6px 0 8px; padding-left: 1.4em; display: grid; gap: 8px; line-height: 1.45; }
+.avertissement-essai { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: var(--rayon-petit); background: var(--ambre-clair); color: var(--encre); font-size: 0.92rem; line-height: 1.45; }
+.avertissement-essai svg { flex: none; color: var(--ambre); margin-top: 2px; }
+a.bouton { text-decoration: none; }

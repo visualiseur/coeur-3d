@@ -11,6 +11,7 @@ import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
 import { VERSION_APPLI, ech, ic } from './affichage.js';
+import { situation, navigateurIntegre, estIphone, estInstalle, explicationsInstallation, peutProposer, proposer, quandInstallationChange, copierAdresseCarnet, TEXTE_COPIE_IMPOSSIBLE, AVERTISSEMENT } from './installation.js';
 import { versIso, dateLongue, dateCourte, dateTresCourte, ajouterJours, numeroJour } from './dates.js';
 
 const CLE = 'carnet-coeur';
@@ -246,8 +247,6 @@ function peutEnvoyerUnFichier() {
 
 // Safari efface les données d'un site qui n'est pas sur l'écran d'accueil après 7 jours d'utilisation de Safari
 // sans l'ouvrir (règle de WebKit, 2020). Un carnet ajouté à l'écran d'accueil n'est pas concerné.
-const estIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const estInstalle = () => navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches;
 const estIphoneNonInstalle = () => estIphone() && !estInstalle();
 const TEXTE_IPHONE = 'Sur iPhone, ajoutez le carnet à l’écran d’accueil (bouton Partager de Safari, puis « Sur l’écran d’accueil ») et ouvrez-le toujours par cette icône : sinon Safari peut effacer le carnet après quelques jours sans l’ouvrir.';
 const CLE_AVIS_IPHONE = 'carnet-coeur-avis-iphone';
@@ -278,7 +277,8 @@ function carteProtection() {
   if (!vraiesDonnees()) return '';
   const rappel = store.rappelSauvegarde(lireSuiviSauvegarde(), aujourdhui());
   let avisIphone = false;
-  try { avisIphone = estIphoneNonInstalle() && localStorage.getItem(CLE_AVIS_IPHONE) !== 'vu'; } catch { /* rien */ }
+  // La carte d'installation dit déjà de mettre le carnet sur l'écran d'accueil.
+  try { avisIphone = estIphoneNonInstalle() && !carteInstallation() && localStorage.getItem(CLE_AVIS_IPHONE) !== 'vu'; } catch { /* rien */ }
   if (!rappel && !avisIphone) return '';
   return `<section class="carte carte-brouillon">
       <div class="carte-tete"><span class="pastille ambre">${ic('dossier')}</span><h2>${rappel ? (rappel.jamais ? 'Aucune sauvegarde de mon carnet' : `Dernière sauvegarde ${ilYA(rappel.jours)}`) : 'Garder mon carnet sur iPhone'}</h2></div>
@@ -286,6 +286,38 @@ function carteProtection() {
         <div class="rangee" style="margin-top:12px"><button class="bouton" data-action="${peutEnvoyerUnFichier() ? 'partager-sauvegarde' : 'exporter'}">Faire une sauvegarde</button><button class="bouton neutre" data-action="sauvegarde-plus-tard">Plus tard</button></div>` : ''}
       ${avisIphone ? `<p class="discret" style="margin-top:${rappel ? 12 : 0}px">${TEXTE_IPHONE}</p><button class="lien-discret" data-action="avis-iphone-vu">J’ai compris</button>` : ''}
     </section>`;
+}
+
+// ---------- Installer le carnet (version 33) ----------
+// Une carte en haut de l'accueil tant que le carnet n'est pas ouvert par son icône. Dans le navigateur de Facebook,
+// elle dit d'abord d'en sortir (on ne peut pas la masquer : ce qui y est noté risque de ne pas être gardé).
+const CLE_INSTALLATION = 'carnet-coeur-installation-plus-tard';
+
+function carteInstallation() {
+  if (visite) return '';
+  const cas = situation();
+  if (cas === 'installe' || cas === 'ordinateur') return '';
+  const integre = cas === 'integre';
+  if (!integre) {
+    try { const d = localStorage.getItem(CLE_INSTALLATION); if (d && d > ajouterJours(aujourdhui(), -7)) return ''; } catch { /* rien */ }
+  }
+  const bouton = cas === 'android' && peutProposer();
+  return `<section class="carte carte-installation${integre ? ' integre' : ''}">
+      <div class="carte-tete"><span class="pastille ${integre ? 'corail' : 'primaire'}">${ic(integre ? 'alerte' : 'telephone')}</span><h2>${integre ? `Ouvrez le carnet dans ${estIphone() ? 'Safari' : 'Chrome'}` : 'Installer le carnet sur ce téléphone'}</h2></div>
+      <p class="discret">${integre
+        ? `Vous êtes dans le navigateur de ${ech(navigateurIntegre())} : ici, le carnet ne peut pas s’installer, et ce que vous noteriez pourrait ne pas être gardé.`
+        : 'Une icône avec vos autres applis : le carnet s’ouvre d’un toucher, même sans connexion.'}</p>
+      <div class="rangee" style="margin-top:12px">
+        ${bouton ? '<button class="bouton" data-action="installer-carnet">Installer</button>' : ''}
+        <button class="bouton${bouton ? ' secondaire' : ''}" data-action="ouvrir:installation">${integre ? 'Comment faire' : 'Comment installer'}</button>
+        ${integre ? '' : '<button class="bouton neutre" data-action="installation-plus-tard">Plus tard</button>'}
+      </div>
+    </section>`;
+}
+
+function feuilleInstallation() {
+  return `<div class="feuille-tete"><h2>Installer le carnet</h2><button class="bouton-rond" data-action="fermer" aria-label="Fermer">${ic('croix', 18)}</button></div>
+    <div class="bloc">${explicationsInstallation()}</div>`;
 }
 
 function effacerBrouillon() {
@@ -387,10 +419,11 @@ function vueAujourdhui() {
     </button>`;
 
   if (carnetVide()) {
-    return `${bandeau}${carteBrouillon()}${carteProtection()}${tuilesAccueil()}
+    return `${bandeau}${carteInstallation()}${carteBrouillon()}${carteProtection()}${tuilesAccueil()}
       <section class="carte">
         <div class="carte-tete"><span class="pastille primaire">${ic('coeur')}</span><h2>Bienvenue dans votre carnet</h2></div>
         <p class="discret">Il range au même endroit ce que vos soignants ont écrit pour vous, votre poids jour après jour et vos médicaments. Tout reste sur cet appareil.</p>
+        <p class="avertissement-essai">${ic('alerte', 18)}<span>${ech(AVERTISSEMENT)}</span></p>
         <button class="bouton large" style="margin-top:16px" data-action="visite">${ic('chevron', 18)} Visite guidée du carnet</button>
         <p class="discret" style="margin-top:6px">Chaque écran et chaque bouton expliqués pas à pas, sur un exemple. Rien n’est enregistré.</p>
         <div class="rangee" style="margin-top:12px">
@@ -468,7 +501,7 @@ function vueAujourdhui() {
         </span><span class="chevron">${ic('chevron', 18)}</span></button></li>`).join('')}</ul>
     </section>` : '';
 
-  return `${bandeau}${carteBrouillon()}${carteProtection()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienSoignant}${lienTabac}${mention()}`;
+  return `${bandeau}${carteInstallation()}${carteBrouillon()}${carteProtection()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienSoignant}${lienTabac}${mention()}`;
 }
 
 // ---------- Tabac : suivi quotidien (version 21) ----------
@@ -857,7 +890,7 @@ function bandeauExemple() {
 }
 
 function mention() {
-  return '<p class="mention">Ce carnet affiche ce que vous et vos soignants y avez écrit. Il ne remplace aucun avis médical. En cas de doute, appelez : ne décidez pas seul.<br>Version ' + VERSION_APPLI + '</p>';
+  return '<p class="mention"><b>Version d’essai. Pas un dispositif médical.</b> Ce carnet affiche ce que vous et vos soignants y avez écrit. Il ne remplace aucun avis médical. En cas de doute, appelez : ne décidez pas seul.<br>Version ' + VERSION_APPLI + '</p>';
 }
 
 /** Une consigne de la fiche, affichée telle qu'écrite et modifiable d'un toucher, sur n'importe quel écran. */
@@ -1702,6 +1735,11 @@ function feuilleReglages() {
           <span class="echantillon" data-p="${p.id}">${p.id === actuelle ? ic('coche', 20) : ''}</span><b>${ech(p.nom)}</b></button>`).join('')}</div>
         <p class="discret" style="margin-top:10px">Le choix reste sur ce téléphone. Il ne change rien à ce qui est écrit dans le carnet.</p>
       </section>
+      ${situation() === 'installe' ? '' : `<section class="carte">
+        <div class="carte-tete"><h2>Installer sur ce téléphone</h2></div>
+        <p class="discret">Le carnet n’est pas ouvert par son icône. Installé, il s’ouvre d’un toucher, même sans connexion.</p>
+        <button class="bouton secondaire large" style="margin-top:10px" data-action="ouvrir:installation">Comment installer</button>
+      </section>`}
       <section class="carte">
         <div class="carte-tete"><h2>Aide</h2></div>
         <p class="discret">Chaque écran et chaque bouton expliqués pas à pas, sur un carnet d’exemple. Votre carnet n’est pas touché.</p>
@@ -1721,7 +1759,11 @@ function feuilleReglages() {
       <input type="file" id="fichier-import" accept="application/json,.json" hidden>
       ${ui.erreur ? `<p class="erreur">${ech(ui.erreur)}</p>` : ''}
       <button class="bouton danger large" data-action="tout-effacer">Tout effacer</button>
-      <p class="mention">Mon carnet cœur · première version d’essai</p>
+      <section class="carte">
+        <div class="carte-tete"><h2>À propos</h2></div>
+        <p class="discret">${ech(AVERTISSEMENT)}</p>
+      </section>
+      <p class="mention">Mon carnet cœur · version d’essai ${VERSION_APPLI}</p>
     </div>`;
 }
 
@@ -1736,6 +1778,7 @@ function feuille() {
     : type === 'aliment' ? feuilleAliment(arg)
     : type === 'reception' ? feuilleReception(ui.feuille)
     : type === 'urgence' ? feuilleUrgence()
+    : type === 'installation' ? feuilleInstallation()
     : type === 'mon-eau' ? feuilleMonEau()
     : type === 'seance' ? feuilleSeance(arg)
     : type === 'document' ? feuilleDocument(arg)
@@ -2382,6 +2425,9 @@ document.addEventListener('click', (evenement) => {
   else if (action === 'suppr-rdv') { if (confirm('Retirer ce rendez-vous ?')) tenter(() => store.retirerRendezVous(etat, a)); }
   else if (action === 'arreter-med') { if (confirm('Retirer ce médicament de la liste du jour ? Les prises déjà cochées sont conservées.')) tenter(() => store.arreterMedicament(etat, a, jour)); }
   else if (action === 'visite') demarrerVisite();
+  else if (action === 'installer-carnet') proposer().then(() => rendre());
+  else if (action === 'installation-plus-tard') { try { localStorage.setItem(CLE_INSTALLATION, aujourdhui()); } catch { /* rien */ } rendre(); }
+  else if (action === 'copier-adresse-carnet') copierAdresseCarnet().then((ok) => { cible.textContent = ok ? 'Lien copié' : TEXTE_COPIE_IMPOSSIBLE; });
   else if (action === 'exemple') { if (carnetSansRien()) tenter(() => store.etatExemple(jour)); }
   else if (action === 'effacer-exemple') {
     // Version 28 : seul ce qui vient de l'exemple est retiré ; ce que la personne a noté elle-même reste (documents compris).
@@ -2673,6 +2719,10 @@ if ('serviceWorker' in navigator && !['localhost', '127.0.0.1'].includes(locatio
   });
   navigator.serviceWorker.register('./sw.js').then((r) => r.update()).catch((e) => console.error('Mode hors ligne indisponible', e));
 }
+
+// Le téléphone vient de proposer l'installation (ou l'appli vient d'être installée) : la carte se met à jour.
+// Jamais par-dessus une fenêtre où quelque chose se tape.
+quandInstallationChange(() => { if (!visite && (!ui.feuille || ui.feuille.type === 'installation')) rendre(); });
 
 // Carnet rechargé alors qu'une fenêtre était ouverte : l'étape « fenêtre » restée dans l'historique est retirée.
 if (history.state?.feuille || history.state?.visite) { retraitEnCours = true; history.back(); }
