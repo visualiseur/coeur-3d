@@ -82,6 +82,7 @@ h1, h2, h3, p { margin: 0; }
   background: radial-gradient(circle, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0) 70%);
 }
 .accueil .sur-titre { font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.8; }
+.accueil h1, .accueil .sur-titre { padding-right: 46px; } /* Version 48 : la date ne passe plus sous le bouton « ? » quand le texte est agrandi. */
 .accueil h1 { font-size: 1.7rem; line-height: 1.15; letter-spacing: -0.02em; margin-top: 4px; }
 .accueil h1::first-letter { text-transform: uppercase; }
 .accueil .resume { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; position: relative; z-index: 1; }
@@ -137,9 +138,12 @@ h1, h2, h3, p { margin: 0; }
 .saisie-rapide { display: flex; gap: 10px; align-items: stretch; }
 .saisie-rapide .champ-unite { flex: 1; }
 
-.champ-unite { position: relative; }
-.champ-unite input { padding-right: 46px; }
-.champ-unite span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--encre-pale); font-weight: 600; }
+/* Version 48 : l'unité (kg, g, mL…) est à côté de la case, dans le même cadre, et non plus posée par-dessus :
+   avec le texte agrandi du téléphone, le texte passait sous l'unité (la marge réservée était annulée par la règle des cases). */
+.champ-unite { display: flex; align-items: center; gap: 6px; min-width: 0; border: 1.5px solid var(--trait); background: #fff; border-radius: 14px; padding-right: 14px; }
+.champ-unite:focus-within { border-color: var(--primaire); box-shadow: 0 0 0 4px var(--primaire-clair); }
+.champ-unite input[type] { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; padding-right: 2px; min-height: 45px; text-overflow: ellipsis; }
+.champ-unite span { flex: none; color: var(--encre-pale); font-weight: 600; }
 
 .courbe { width: 100%; height: auto; display: block; }
 .courbe .grille { stroke: var(--trait); stroke-width: 1; }
@@ -266,7 +270,7 @@ label.champ { display: grid; gap: 6px; font-size: 0.9rem; font-weight: 650; colo
 label.champ small { font-weight: 400; color: var(--encre-pale); }
 input[type="text"], input[type="date"], input[type="time"], input[type="tel"], textarea {
   width: 100%; border: 1.5px solid var(--trait); background: #fff; border-radius: 14px; padding: 13px 14px; min-height: 48px;
-  font-weight: 500; color: var(--encre);
+  font-weight: 500; color: var(--encre); text-overflow: ellipsis;
 }
 textarea { min-height: 96px; resize: vertical; }
 input:focus, textarea:focus { outline: none; border-color: var(--primaire); box-shadow: 0 0 0 4px var(--primaire-clair); }
@@ -498,7 +502,7 @@ div.champ { display: grid; gap: 6px; }
 .heure-minutes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 select {
   width: 100%; border: 1.5px solid var(--trait); background: #fff; border-radius: 14px; padding: 12px 10px; min-height: 48px;
-  font: inherit; font-weight: 500; color: var(--encre);
+  font: inherit; font-weight: 500; color: var(--encre); text-overflow: ellipsis;
 }
 select:focus { outline: none; border-color: var(--primaire); box-shadow: 0 0 0 4px var(--primaire-clair); }
 .etiquette.corail { background: var(--corail-clair); color: var(--corail); }

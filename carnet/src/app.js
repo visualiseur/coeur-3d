@@ -461,7 +461,7 @@ function vueAujourdhui() {
     <section class="carte">
       <div class="carte-tete"><span class="pastille primaire">${ic('balance')}</span><h2>Mon poids</h2><button class="lien" data-action="nav:poids">Courbe</button></div>
       <form class="saisie-rapide" data-form="poids-rapide">
-             <div class="champ-unite"><input type="text" name="kg" inputmode="decimal" placeholder="Poids du jour" aria-label="Poids du jour en kilos" autocomplete="off" required><span>kg</span></div>
+             <div class="champ-unite"><input type="text" name="kg" inputmode="decimal" placeholder="Poids" aria-label="Poids du jour en kilos" autocomplete="off" required><span>kg</span></div>
              ${boutonDicter()}
              <button class="bouton" type="submit">Noter</button>
            </form>${ui.erreur ? `<p class="erreur" style="margin-top:10px">${ech(ui.erreur)}</p>` : ''}
@@ -764,7 +764,7 @@ function choixEau() {
   return `<div class="choix-eau">
       <label class="champ">Ce que je bois
         <select data-choix-eau aria-label="Ce que je bois">
-          <option value="" ${choisie ? '' : 'selected'}>Une autre boisson (sel non compté)</option>
+          <option value="" ${choisie ? '' : 'selected'}>Autre boisson</option>
           ${perso.length ? `<optgroup label="Mes eaux">${perso.map(option).join('')}</optgroup>` : ''}
           <optgroup label="Eaux courantes">${EAUX.filter((e) => e.courante).map(option).join('')}</optgroup>
           <optgroup label="Eaux de marque, de A à Z">${marques.map(option).join('')}</optgroup>
@@ -835,7 +835,7 @@ function carteBoissons() {
 
   const verres = `${choixEau()}<div class="recipients">${RECIPIENTS.map((r) => `<button class="recipient" data-action="boire:${r.ml}"><b>${r.libelle}</b><span>${r.ml} mL</span></button>`).join('')}</div>
     <form class="saisie-rapide" data-form="boisson" style="margin-top:10px">
-      <div class="champ-unite"><input type="text" name="ml" inputmode="numeric" placeholder="Autre quantité" aria-label="Autre quantité en millilitres" autocomplete="off" required><span>mL</span></div>
+      <div class="champ-unite"><input type="text" name="ml" inputmode="numeric" placeholder="Quantité" aria-label="Autre quantité en millilitres" autocomplete="off" required><span>mL</span></div>
       <button class="bouton secondaire" type="submit">Ajouter</button>
     </form>
     ${ui.erreurBoisson ? `<p class="erreur" style="margin-top:10px">${ech(ui.erreurBoisson)}</p>` : ''}`;
@@ -1169,7 +1169,7 @@ function carteMesContacts() {
       <form data-form="contact-demarche" style="margin-top:10px">
         <label class="champ">Nom<input type="text" name="nom" placeholder="Mme Dupont" autocomplete="off" required></label>
         <div class="deux">
-          <label class="champ">Rôle<input type="text" name="role" placeholder="Assistante sociale" autocomplete="off"></label>
+          <label class="champ">Rôle<input type="text" name="role" placeholder="Conseillère" autocomplete="off"></label>
           <label class="champ">Téléphone<input type="tel" name="telephone" autocomplete="off"></label>
         </div>
         <button class="bouton secondaire large" type="submit">Ajouter</button>
