@@ -10,7 +10,7 @@ import { GROUPES, POUR_LE_GOUT, SOURCES, CHAMPS_DE_LA_FICHE, RELU_LE } from './a
 import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
-import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, LIEN_AVIS } from './affichage.js';
+import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, blocAvis } from './affichage.js';
 import { situation, navigateurIntegre, estIphone, estInstalle, explicationsInstallation, peutProposer, proposer, quandInstallationChange, copierAdresseCarnet, TEXTE_COPIE_IMPOSSIBLE, AVERTISSEMENT } from './installation.js';
 import { versIso, dateLongue, dateCourte, dateTresCourte, ajouterJours, numeroJour } from './dates.js';
 
@@ -157,7 +157,7 @@ appliquerPalette(paletteChoisie().id);
 let etat = charger();
 if (versionPlusRecenteAEcrit()) alertes.versionRecente = true;
 let photos = new Map(); // identifiant du médicament → image, chargées au démarrage
-const ui = { vue: vueDepuisAdresse(), feuille: null, periode: 30, erreur: '', recherche: '', rechercheEau: '', famillesOuvertes: new Set(), themesOuverts: new Set(['coeur']), momentsOuverts: new Set(), messageFiche: '' };
+const ui = { vue: vueDepuisAdresse(), feuille: null, periode: 30, erreur: '', recherche: '', rechercheEau: '', famillesOuvertes: new Set(), themesOuverts: new Set(['coeur']), momentsOuverts: new Set(), peseesOuvertes: false, messageFiche: '' };
 
 function vueDepuisAdresse() {
   const id = location.hash.slice(1);
@@ -1308,7 +1308,7 @@ function vuePoids() {
   const derniere = etat.poids[etat.poids.length - 1];
   const periodes = [[30, '1 mois'], [90, '3 mois'], [0, 'Tout']];
   const consigne = parole('consigne_poids');
-  const recentes = [...etat.poids].reverse().slice(0, 30);
+  const pesees = [...etat.poids].reverse(); // version 37 : toutes, repliées derrière un bouton
 
   return `<h1 class="titre-page">Mon poids</h1>
     ${bandeauExemple()}
@@ -1342,12 +1342,13 @@ function vuePoids() {
       </form>
     </section>
 
-    ${recentes.length ? `<section class="carte">
-      <div class="carte-tete"><span class="pastille vert">${ic('calendrier')}</span><h2>Dernières pesées</h2></div>
-      <ul class="liste">${recentes.map((p) => `<li><div class="ligne">
+    ${pesees.length ? `<section class="carte">
+      <div class="carte-tete"><span class="pastille vert">${ic('calendrier')}</span><h2>Mes pesées</h2></div>
+      <details class="liste-pesees"${ui.peseesOuvertes ? ' open' : ''}><summary class="bouton secondaire large"><span class="ouvrir">Voir la liste des pesées (${pesees.length})</span><span class="fermer">Masquer la liste</span></summary>
+      <ul class="liste">${pesees.map((p) => `<li><div class="ligne">
         <div class="corps"><span class="valeur">${nombre(p.kg)} kg</span><br><span class="libelle">${ech(dateLongue(p.date))}</span></div>
         <button class="bouton-rond" data-action="suppr-poids:${p.date}" aria-label="Retirer la pesée du ${dateCourte(p.date)}">${ic('croix', 18)}</button>
-      </div></li>`).join('')}</ul>
+      </div></li>`).join('')}</ul></details>
     </section>` : ''}
     ${mention()}`;
 }
@@ -1754,7 +1755,10 @@ function feuilleReglages() {
         <p class="discret">Chaque écran et chaque bouton expliqués pas à pas, sur un carnet d’exemple. Votre carnet n’est pas touché.</p>
         <button class="bouton secondaire large" style="margin-top:10px" data-action="visite">Visite guidée du carnet</button>
         <a class="bouton secondaire large" style="margin-top:10px" href="./faq.html">Questions fréquentes</a>
-        ${LIEN_AVIS ? `<a class="bouton secondaire large" style="margin-top:10px" href="${ech(LIEN_AVIS)}" target="_blank" rel="noopener">Donner mon avis</a><p class="discret" style="margin-top:6px">Un questionnaire court, sans aucune question sur votre santé.</p>` : ''}
+      </section>
+      <section class="carte">
+        <div class="carte-tete"><h2>Donner mon avis</h2></div>
+        ${blocAvis()}
       </section>
       <section class="carte">
         <div class="carte-tete"><h2>Sauvegarde</h2></div>
@@ -1962,8 +1966,9 @@ const ETAPES_VISITE = [
     texte: 'Votre poids de référence et la consigne de votre médecin, mot pour mot. Le carnet ne compare rien et ne donne aucune alerte : c’est vous et vos soignants qui jugez.' },
   { chapitre: 'Poids', vue: 'poids', cible: () => carteDe('Noter une pesée'), titre: 'Noter un autre jour',
     texte: 'Pour une pesée oubliée : choisissez la date, écrivez le poids. Une nouvelle pesée le même jour remplace l’ancienne.' },
-  { chapitre: 'Poids', vue: 'poids', cible: () => carteDe('Dernières pesées'), titre: 'Les dernières pesées',
-    texte: 'La liste de vos pesées. La croix retire une pesée notée par erreur.' },
+  { chapitre: 'Poids', vue: 'poids', cible: () => carteDe('Mes pesées'), titre: 'La liste des pesées',
+    preparer: () => { const d = document.querySelector('.liste-pesees'); if (d) d.open = true; },
+    texte: 'Toutes vos pesées, jour après jour, rangées derrière le bouton « Voir la liste des pesées ». La croix retire une pesée notée par erreur.' },
 
   { chapitre: 'Liquides et bouteille', vue: 'aujourdhui', cible: '.tuiles-accueil [data-action="nav:liquides"]', titre: 'Le bouton Liquides',
     texte: 'Sur l’accueil, ce bouton ouvre la bouteille du jour. Il montre déjà ce qu’il vous reste à boire aujourd’hui.' },
@@ -2095,11 +2100,11 @@ function demarrerVisite() {
   if (visite) return;
   visite = {
     etape: 0, etat, photos, vue: ui.vue, defilement: window.scrollY,
-    ui: { periode: ui.periode, recherche: ui.recherche, rechercheEau: ui.rechercheEau, famillesOuvertes: ui.famillesOuvertes, themesOuverts: ui.themesOuverts, momentsOuverts: ui.momentsOuverts },
+    ui: { periode: ui.periode, recherche: ui.recherche, rechercheEau: ui.rechercheEau, famillesOuvertes: ui.famillesOuvertes, themesOuverts: ui.themesOuverts, momentsOuverts: ui.momentsOuverts, peseesOuvertes: ui.peseesOuvertes },
   };
   etat = etatDeVisite();
   photos = new Map();
-  Object.assign(ui, { periode: 30, recherche: '', rechercheEau: '', famillesOuvertes: new Set(), themesOuverts: new Set(['coeur']), momentsOuverts: new Set() });
+  Object.assign(ui, { periode: 30, recherche: '', rechercheEau: '', famillesOuvertes: new Set(), themesOuverts: new Set(['coeur']), momentsOuverts: new Set(), peseesOuvertes: false });
   // Lancée depuis Réglages : l'étape « fenêtre » de l'historique devient celle de la visite.
   if (feuilleDansHistorique) { feuilleDansHistorique = false; history.replaceState({ visite: true }, '', location.href); }
   else history.pushState({ visite: true }, '', location.href);
@@ -2694,6 +2699,7 @@ window.addEventListener('resize', tenirLaCase);
 document.addEventListener('change', () => { if (caseTenue) { requestAnimationFrame(tenirLaCase); setTimeout(tenirLaCase, 350); setTimeout(tenirLaCase, 700); } }, true);
 
 document.addEventListener('toggle', (evenement) => {
+  if (evenement.target.matches?.('.liste-pesees')) { ui.peseesOuvertes = evenement.target.open; return; }
   const theme = evenement.target.closest?.('[data-theme-remplir]');
   if (theme && evenement.target === theme) { if (theme.open) ui.themesOuverts.add(theme.dataset.themeRemplir); else ui.themesOuverts.delete(theme.dataset.themeRemplir); return; }
   const famille = evenement.target.closest?.('.famille');

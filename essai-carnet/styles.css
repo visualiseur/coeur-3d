@@ -627,6 +627,12 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
 .rdv-passes { margin-top: 10px; border-top: 1px solid var(--trait); padding-top: 8px; }
 .rdv-passes summary { cursor: pointer; color: var(--encre-douce); font-weight: 650; font-size: 0.92rem; padding: 6px 0; }
 .rdv-passes .valeur { color: var(--encre-douce); }
+/* Version 37 : la liste des pesées, repliée derrière un bouton. */
+.liste-pesees > summary { list-style: none; cursor: pointer; }
+.liste-pesees > summary::-webkit-details-marker { display: none; }
+.liste-pesees .fermer, .liste-pesees[open] .ouvrir { display: none; }
+.liste-pesees[open] .fermer { display: inline; }
+.liste-pesees[open] > .liste { margin-top: 10px; }
 /* « Si besoin » : une ligne d'explication sous le titre du moment. */
 .aide-moment { margin: -2px 0 6px; }
 /* Numéros de téléphone : lien dans un texte, bouton « Appeler » à côté d'une ligne de la fiche. */

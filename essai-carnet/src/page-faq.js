@@ -2,7 +2,7 @@
 // Chaque réponse dit ce que fait le carnet, et ce qu'il ne fait pas. Rien n'y est promis qui n'ait été vérifié ;
 // ce qui dépend du téléphone est dit comme tel.
 
-import { ic, ech, VERSION_APPLI, LIEN_AVIS } from './affichage.js';
+import { ic, ech, VERSION_APPLI, blocAvis } from './affichage.js';
 import { AVERTISSEMENT } from './installation.js';
 
 const QUESTIONS = [
@@ -55,9 +55,7 @@ function rendre() {
       </section>`).join('')}
       <section class="carte">
         <div class="carte-tete"><h2>Une autre question, un avis ?</h2></div>
-        ${LIEN_AVIS
-          ? `<p class="discret">Ce qui est pratique, ce qui gêne, ce qui manque : votre avis aide à améliorer le carnet. Le questionnaire ne pose aucune question sur votre santé.</p><a class="bouton large" style="margin-top:10px" href="${ech(LIEN_AVIS)}" target="_blank" rel="noopener">Donner mon avis</a>`
-          : '<p class="discret">Posez-la à la personne qui vous a donné le lien du carnet.</p>'}
+        ${blocAvis()}
       </section>
       <p class="avertissement-essai">${ic('alerte', 18)}<span>${ech(AVERTISSEMENT)}</span></p>
       <p class="mention">Mon carnet cœur · version d’essai ${VERSION_APPLI}</p>
