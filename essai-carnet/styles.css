@@ -357,14 +357,19 @@ input:focus, textarea:focus { outline: none; border-color: var(--primaire); box-
 .bouteille .traits line { stroke: #8fb6de; stroke-width: 2; stroke-linecap: round; }
 .bloc-bouteille .chiffres { flex: 1; min-width: 0; }
 /* Version 40 : la salière du jour, sur le modèle de la bouteille. */
-.saliere { width: 104px; height: auto; flex: none; }
-.saliere .verre { fill: #ffffff; }
-.saliere .contour { fill: none; stroke: #d6b68a; stroke-width: 3; stroke-linejoin: round; }
-.saliere .couvercle, .saliere .bague { fill: #b9c2c9; }
-.saliere .trous circle { fill: #6d7880; }
-.saliere .sel { fill: #eef0f2; }
-.saliere .grains circle { fill: #bcc5cc; }
-.saliere .traits line { stroke: #d6b68a; stroke-width: 2; stroke-linecap: round; }
+.saliere { width: 112px; height: auto; flex: none; }
+.saliere .ombre { fill: rgba(40, 60, 80, 0.12); }
+.saliere .vide { fill: #dbe5ec; }
+.saliere .surface { fill: none; stroke: #b9c4cd; stroke-width: 1.2; }
+.saliere .paroi { fill: none; stroke: rgba(255, 255, 255, 0.85); stroke-width: 1.5; }
+.saliere .reflet { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; opacity: 0.75; }
+.saliere .reflet.fin { stroke-width: 2; opacity: 0.55; }
+.saliere .contour { fill: none; stroke: #8fa2b0; stroke-width: 2.5; stroke-linejoin: round; }
+.saliere .traits line { stroke: #7f93a3; stroke-width: 1.6; stroke-linecap: round; opacity: 0.7; }
+.saliere .bague, .saliere .couvercle { stroke: #66717b; stroke-width: 1.2; }
+.saliere .filet { stroke: rgba(70, 80, 90, 0.35); stroke-width: 1; }
+.saliere .reflet-metal { fill: none; stroke: rgba(255, 255, 255, 0.8); stroke-width: 3; stroke-linecap: round; }
+.saliere .trous circle { fill: #3e4851; stroke: rgba(255, 255, 255, 0.6); stroke-width: 0.8; }
 .journal-sel button { text-align: left; }
 .sel-autre { margin-top: 12px; }
 .sel-autre > summary { cursor: pointer; color: var(--primaire); font-weight: 650; font-size: 0.92rem; }

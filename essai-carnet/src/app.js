@@ -900,27 +900,54 @@ function carteLimiteSel() {
 /** « 3,7 g » : une décimale, pour les grands nombres et la tuile de l'accueil. */
 const enGrammesCourts = (g) => `${(Math.round(g * 10) / 10).toLocaleString('fr-FR')} g`;
 
-/** La salière : pleine de la limite de sel écrite sur la fiche, elle se vide de ce qui a été noté. */
+/**
+ * La salière : pleine de la limite de sel écrite sur la fiche, elle se vide de ce qui a été noté.
+ * Version 41 : redessinée (verre épais, couvercle métal percé, sel en cristaux bien visibles sur un verre teinté).
+ */
 function svgSaliere(limite, note) {
   const reste = Math.max(0, limite - note);
-  const haut = 92, bas = 236; // le sel, du haut au fond du corps de verre
+  const haut = 94, bas = 230; // le sel, du haut au fond intérieur du verre
   const niveau = bas - (reste / limite) * (bas - haut);
-  const forme = 'M30 78H90L98 226A14 14 0 0 1 84 240H36A14 14 0 0 1 22 226Z';
-  const grains = [];
-  for (let y = bas - 6, rang = 0; y > niveau + 3; y -= 9, rang += 1) for (let x = 30 + (rang % 2) * 5; x < 94; x += 11) grains.push(`<circle cx="${x}" cy="${y}" r="1.6"/>`);
-  const traits = [0.25, 0.5, 0.75].map((f) => { const y = bas - f * (bas - haut); return `<line x1="84" x2="96" y1="${y}" y2="${y}"/>`; }).join('');
+  const verre = 'M30 80H90C95 80 98 84 98 89L103 224C103 234 96 242 86 242H34C24 242 17 234 17 224L22 89C22 84 25 80 30 80Z';
+  const dedans = 'M33 88H87L92 222C92 228 88 232 82 232H38C32 232 28 228 28 222Z';
+  // Cristaux de sel placés toujours au même endroit (suite pseudo-aléatoire fixe) : l'image ne « bouge » pas d'un écran à l'autre.
+  let graine = 7;
+  const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
+  const cristaux = [];
+  for (let i = 0; i < 520; i += 1) {
+    const x = 26 + hasard() * 68, y = haut - 4 + hasard() * (bas - haut + 6), t = 1.2 + hasard() * 1.5, r = Math.round(hasard() * 90);
+    const teinte = ['#9eabb6', '#b9c3cc', '#d3dae0', '#e6eaee', '#ffffff'][Math.floor(hasard() * 5)];
+    if (y > niveau + 2) cristaux.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${t.toFixed(1)}" height="${t.toFixed(1)}" rx="0.4" fill="${teinte}" transform="rotate(${r} ${(x + t / 2).toFixed(1)} ${(y + t / 2).toFixed(1)})"/>`);
+  }
+  const n = niveau.toFixed(1);
+  const traits = [0.25, 0.5, 0.75].map((f) => { const y = (bas - f * (bas - haut)).toFixed(1); return `<line x1="84" x2="92" y1="${y}" y2="${y}"/>`; }).join('');
+  const trous = [[60, 30], [47, 38], [73, 38], [53, 50], [67, 50], [40, 52], [80, 52], [60, 42]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.6"/>`).join('');
   return `<svg class="saliere" viewBox="0 0 120 250" role="img" aria-label="Salière du jour : il reste ${enGrammesCourts(reste)} sur ${enGrammesCourts(limite)}">
-    <defs><clipPath id="dans-saliere"><path d="${forme}"/></clipPath></defs>
-    <path d="M28 78C28 46 40 30 60 30S92 46 92 78Z" class="couvercle"/>
-    <g class="trous"><circle cx="50" cy="50" r="3"/><circle cx="60" cy="44" r="3"/><circle cx="70" cy="50" r="3"/><circle cx="55" cy="62" r="3"/><circle cx="65" cy="62" r="3"/></g>
-    <rect x="24" y="72" width="72" height="10" rx="4" class="bague"/>
-    <path d="${forme}" class="verre"/>
-    <g clip-path="url(#dans-saliere)">
-      <rect x="0" y="${niveau.toFixed(1)}" width="120" height="${(250 - niveau).toFixed(1)}" class="sel"/>
-      <g class="grains">${grains.join('')}</g>
+    <defs>
+      <linearGradient id="sal-metal" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7f8a94"/><stop offset="0.32" stop-color="#f4f7f9"/><stop offset="0.55" stop-color="#c3ccd3"/><stop offset="1" stop-color="#6f7a84"/></linearGradient>
+      <linearGradient id="sal-bague" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6b7680"/><stop offset="0.35" stop-color="#dfe5ea"/><stop offset="1" stop-color="#5f6a74"/></linearGradient>
+      <linearGradient id="sal-verre" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d3dee6"/><stop offset="0.5" stop-color="#edf2f5"/><stop offset="1" stop-color="#cbd7e0"/></linearGradient>
+      <linearGradient id="sal-sel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e9edf0"/><stop offset="0.45" stop-color="#ffffff"/><stop offset="1" stop-color="#e2e7eb"/></linearGradient>
+      <clipPath id="sal-dedans"><path d="${dedans}"/></clipPath>
+    </defs>
+    <ellipse cx="60" cy="244" rx="40" ry="4" class="ombre"/>
+    <path d="${verre}" fill="url(#sal-verre)" class="verre"/>
+    <g clip-path="url(#sal-dedans)">
+      <rect x="0" y="80" width="120" height="160" class="vide"/>
+      ${reste > 0 ? `<path d="M0 ${n}Q30 ${(niveau - 5).toFixed(1)} 60 ${(niveau - 5).toFixed(1)}T120 ${n}V240H0Z" fill="url(#sal-sel)"/>
+      <path d="M0 ${n}Q30 ${(niveau - 5).toFixed(1)} 60 ${(niveau - 5).toFixed(1)}T120 ${n}" class="surface"/>
+      <g>${cristaux.join('')}</g>` : ''}
     </g>
+    <path d="${dedans}" class="paroi"/>
+    <path d="M27 96L24 220" class="reflet"/>
+    <path d="M93 100L95 150" class="reflet fin"/>
     <g class="traits">${traits}</g>
-    <path d="${forme}" class="contour"/>
+    <path d="${verre}" class="contour"/>
+    <rect x="23" y="68" width="74" height="14" rx="4" fill="url(#sal-bague)" class="bague"/>
+    <line x1="25" x2="95" y1="73" y2="73" class="filet"/><line x1="25" x2="95" y1="78" y2="78" class="filet"/>
+    <path d="M25 68V60C25 36 41 20 60 20S95 36 95 60V68Z" fill="url(#sal-metal)" class="couvercle"/>
+    <path d="M36 58C36 42 45 30 56 26" class="reflet-metal"/>
+    <g class="trous">${trous}</g>
   </svg>`;
 }
 
