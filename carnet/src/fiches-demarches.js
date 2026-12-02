@@ -10,7 +10,7 @@ const SP = 'https://www.service-public.gouv.fr/particuliers/vosdroits/';
 export const SITUATIONS = [
   { id: 'arret', titre: 'Arrêt maladie', detail: 'envoi, prolongation, reprise du travail' },
   { id: 'at', titre: 'Accident du travail', detail: 'ou maladie professionnelle' },
-  { id: 'ald', titre: 'Affection de longue durée (ALD)', detail: 'prise en charge à 100 %' },
+  { id: 'ald', titre: 'Affection de longue durée (ALD)', detail: 'prise en charge à 100 %' },
   { id: 'invalidite', titre: 'Invalidité', detail: 'capacité de travail réduite, hors accident du travail' },
   { id: 'mdph', titre: 'Handicap, MDPH', detail: 'RQTH, carte mobilité inclusion, AAH, PCH' },
   { id: 'chomage', titre: 'Recherche d’emploi', detail: 'inscription à France Travail' },
@@ -73,7 +73,7 @@ export const FICHES = [
       'Prévenir l’employeur dans la journée de l’accident, au plus tard dans les 24 heures, par tout moyen (sauf force majeure ou motif légitime, comme une hospitalisation).',
       'C’est l’employeur qui déclare l’accident à la CPAM (ou à la MSA), dans les 48 heures. S’il ne le fait pas, la personne peut le déclarer elle-même dans les 2 ans.',
       'Faire constater son état par le médecin de son choix : il établit le certificat médical initial et, si besoin, l’arrêt de travail.',
-      'L’employeur remet une feuille d’accident : à présenter à chaque professionnel de santé. Les soins liés à l’accident sont remboursés à 100 % sans avance de frais.',
+      'L’employeur remet une feuille d’accident : à présenter à chaque professionnel de santé. Les soins liés à l’accident sont remboursés à 100 % sans avance de frais.',
     ],
     delais: [
       'La CPAM a 30 jours, après réception de la déclaration et du certificat médical initial, pour reconnaître ou non l’accident ; 2 mois de plus en cas d’examen ou d’enquête.',
@@ -102,7 +102,7 @@ export const FICHES = [
     resume: 'S’il reste des séquelles durables, la CPAM fixe un taux d’incapacité permanente qui donne lieu à une indemnisation.',
     points: [
       'La CPAM (ou la MSA) fixe le taux d’IPP après avis de son médecin-conseil, parfois du médecin du travail.',
-      'Selon le taux, l’indemnité est versée en capital (moins de 10 %) ou sous forme de rente.',
+      'Selon le taux, l’indemnité est versée en capital (moins de 10 %) ou sous forme de rente.',
       'Le taux peut être révisé si l’état de santé évolue.',
       'Attention : les règles ont changé en 2026 (décrets du 7 mai 2026) ; la fiche officielle est en cours de mise à jour.',
     ],
@@ -117,7 +117,7 @@ export const FICHES = [
   // ---------- ALD ----------
   {
     id: 'ald-demande', situation: 'ald', organisme: 'Assurance Maladie (CPAM)',
-    titre: 'Demander la prise en charge à 100 % (ALD)',
+    titre: 'Demander la prise en charge à 100 % (ALD)',
     resume: 'Pour certaines maladies longues et coûteuses, les soins liés sont remboursés au maximum du tarif de la Sécurité sociale. La liste comprend notamment l’insuffisance cardiaque grave, les troubles du rythme graves et la maladie coronaire.',
     points: [
       'C’est le médecin traitant qui fait la demande, en remplissant le protocole de soins (parfois un autre médecin, par exemple à l’hôpital).',
@@ -266,8 +266,8 @@ export const FICHES = [
     titre: 'Retraite anticipée : handicap, incapacité, inaptitude',
     resume: 'Trois dispositifs permettent, sous conditions, de partir plus tôt en raison de la santé.',
     points: [
-      'Handicap : à partir de 55 ans, sous conditions de trimestres cotisés avec une incapacité permanente d’au moins 50 % (ou une situation de handicap comparable).',
-      'Incapacité permanente d’origine professionnelle d’au moins 10 % : à partir de 60 ans, sous conditions.',
+      'Handicap : à partir de 55 ans, sous conditions de trimestres cotisés avec une incapacité permanente d’au moins 50 % (ou une situation de handicap comparable).',
+      'Incapacité permanente d’origine professionnelle d’au moins 10 % : à partir de 60 ans, sous conditions.',
       'Inaptitude au travail reconnue : à partir de 62 ans, sous conditions.',
       'Pour le départ anticipé pour handicap : demander d’abord une attestation à la Carsat. Si des justificatifs manquent, la MDPH peut fournir des duplicatas de ses décisions.',
       'La fiche officielle conseille de ne pas arrêter de travailler avant d’avoir la confirmation de toutes ses caisses de retraite.',
@@ -308,7 +308,7 @@ export const FORMULAIRES = [
     url: `${SP}R17517`, verifie: '4 mars 2022' },
   { id: 'retraite-incapacite', situation: 'retraite', qui: 'vous', cerfa: 'Formulaire de l’Assurance retraite',
     titre: 'Demande de retraite pour incapacité permanente d’origine professionnelle',
-    note: 'Pour un accident du travail ou une maladie professionnelle (hors accident de trajet), à partir de 60 ans, avec un taux d’incapacité d’au moins 10 %.',
+    note: 'Pour un accident du travail ou une maladie professionnelle (hors accident de trajet), à partir de 60 ans, avec un taux d’incapacité d’au moins 10 %.',
     url: `${SP}R24448`, verifie: '25 août 2025' },
   { id: 'retraite-personnelle', situation: 'retraite', qui: 'vous', cerfa: 'Formulaire de l’Assurance retraite',
     titre: 'Demande de retraite (sur papier)',
