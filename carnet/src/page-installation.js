@@ -10,7 +10,7 @@ function rendre() {
     <header class="barre"><div class="marque"><img class="logo" src="./icone.svg" alt="">Mon carnet cœur</div></header>
     <main class="page">
       <h1 class="titre-page">Installer le carnet</h1>
-      <p class="sous-titre">Un carnet de suivi sur téléphone, pour le retour à la maison après une hospitalisation ou une rééducation cardiaque : votre poids et sa courbe, vos médicaments à cocher, ce que vous buvez, le sel des aliments, vos séances, vos rendez-vous et votre fiche de sortie.</p>
+      <p class="sous-titre">Un carnet de suivi sur téléphone, pour le retour à la maison après une hospitalisation ou une rééducation cardiaque : votre poids et sa courbe, vos médicaments à cocher, ce que vous buvez, le sel des aliments, vos séances, vos rendez-vous, votre fiche de sortie, et le suivi de vos démarches (MDPH, arrêt de travail, ALD…) avec les contacts de votre département.</p>
       <section class="carte">
         <p><b>Rien n’est envoyé nulle part :</b> tout reste sur votre téléphone. Pas de compte à créer.</p>
         <p class="avertissement-essai" style="margin-top:12px">${ic('alerte', 18)}<span>${AVERTISSEMENT}</span></p>
