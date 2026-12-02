@@ -1,4 +1,4 @@
-// Les fiches de démarches par situation (version 43).
+// Les fiches de démarches par situation (version 43 ; arrêt maladie, recherche d'emploi et retraite en version 44).
 // Chaque fiche résume une page officielle de Service-Public.gouv.fr (DILA), lue le 2 décembre 2026.
 // Ce qui est écrit ici doit se retrouver sur la page citée : on ne complète pas de mémoire.
 // Les fiches disent ce que fait la démarche et comment elle se passe ; jamais à quoi la personne a droit.
@@ -8,13 +8,62 @@ export const FICHES_LUES_LE = '2026-12-02';
 const SP = 'https://www.service-public.gouv.fr/particuliers/vosdroits/';
 
 export const SITUATIONS = [
+  { id: 'arret', titre: 'Arrêt maladie', detail: 'envoi, prolongation, reprise du travail' },
   { id: 'at', titre: 'Accident du travail', detail: 'ou maladie professionnelle' },
   { id: 'ald', titre: 'Affection de longue durée (ALD)', detail: 'prise en charge à 100 %' },
   { id: 'invalidite', titre: 'Invalidité', detail: 'capacité de travail réduite, hors accident du travail' },
   { id: 'mdph', titre: 'Handicap, MDPH', detail: 'RQTH, carte mobilité inclusion, AAH, PCH' },
+  { id: 'chomage', titre: 'Recherche d’emploi', detail: 'inscription à France Travail' },
+  { id: 'retraite', titre: 'Retraite', detail: 'demande, départ anticipé' },
 ];
 
 export const FICHES = [
+  // ---------- Arrêt maladie (version 44) ----------
+  {
+    id: 'arret-envoyer', situation: 'arret', organisme: 'Assurance Maladie (CPAM)',
+    titre: 'Envoyer l’arrêt de travail',
+    resume: 'Quand un médecin prescrit un arrêt maladie, il faut prévenir l’employeur et envoyer l’arrêt à l’Assurance Maladie, dans les délais.',
+    points: [
+      'Prévenir l’employeur sans délai, par tout moyen ; sauf règle de la convention collective, l’usage est de le faire dans les 48 heures.',
+      'Envoyer le volet 3 à l’employeur, et les volets 1 et 2 à la CPAM (ou à la MSA). Souvent, le médecin envoie lui-même les volets 1 et 2 par internet : il ne reste alors que le volet 3.',
+      'Sur papier, seul le formulaire sécurisé (Cerfa n° 10170*08) est accepté : plus de photocopie ni de scan depuis le 1er septembre 2025.',
+      'Pendant l’arrêt : suivre les prescriptions, accepter les contrôles, respecter les heures de sortie, pas d’activité sans l’accord du médecin traitant.',
+    ],
+    delais: [
+      '48 heures pour envoyer l’arrêt à la CPAM. En cas de nouveau retard dans les 2 ans, les indemnités journalières peuvent être réduites (sauf hospitalisation ou impossibilité justifiée).',
+      'Depuis le 1er septembre 2026, un premier arrêt ne dépasse pas 31 jours par prescription, sauf justification du médecin ; il peut ensuite être prolongé.',
+    ],
+    formulaires: [],
+    source: { titre: 'Arrêt maladie : démarches à effectuer par le salarié', url: `${SP}F303`, verifie: '1er septembre 2026' },
+  },
+  {
+    id: 'arret-prolonger', situation: 'arret', organisme: 'Assurance Maladie (CPAM)',
+    titre: 'Faire prolonger l’arrêt',
+    resume: 'Si l’état de santé le demande, l’arrêt peut être prolongé, autant de fois que nécessaire.',
+    points: [
+      'En principe, seul le médecin traitant ou le médecin qui a prescrit le premier arrêt peut le prolonger (exceptions : son remplaçant, un spécialiste consulté à la demande du médecin traitant, le médecin de l’hôpital).',
+      'Depuis le 1er septembre 2026, chaque prolongation est limitée à 62 jours, sauf justification du médecin. Ce n’est pas une limite de la durée totale.',
+      'Comme pour le premier arrêt : volets 1 et 2 à la CPAM, volet 3 à l’employeur, et prévenir l’employeur (l’usage est de le faire dans les 48 heures).',
+    ],
+    delais: [],
+    formulaires: [],
+    source: { titre: 'Arrêt maladie : démarches à effectuer par le salarié', url: `${SP}F303`, verifie: '1er septembre 2026' },
+  },
+  {
+    id: 'reprise-travail', situation: 'arret', aussi: ['at'], organisme: 'Employeur',
+    titre: 'Préparer la reprise du travail',
+    resume: 'Avant et après la reprise, plusieurs rendez-vous existent avec l’employeur et le médecin du travail. La reprise peut aussi se faire à temps partiel pour raison de santé.',
+    points: [
+      'Après plus de 30 jours d’arrêt, un rendez-vous de liaison avec l’employeur peut être demandé, par le salarié ou par l’employeur. Il est facultatif et ce n’est pas une visite médicale.',
+      'La visite de reprise chez le médecin du travail est obligatoire notamment après un accident du travail ayant entraîné au moins 30 jours d’arrêt, et après une maladie professionnelle. L’employeur l’organise au plus tard 8 jours après la reprise.',
+      'Temps partiel thérapeutique : le médecin traitant le prescrit ; volets 1 et 2 à la CPAM, volet 3 à l’employeur. L’employeur organise une visite avec le médecin du travail, puis donne son accord. Le médecin-conseil de la CPAM se prononce sur les indemnités journalières.',
+      'Les règles diffèrent selon que l’arrêt a duré moins de 60 jours ou au moins 60 jours : la fiche officielle détaille les deux cas.',
+    ],
+    delais: [],
+    formulaires: [],
+    source: { titre: 'Arrêt maladie : reprise du travail du salarié', url: `${SP}F144`, verifie: '1er décembre 2026' },
+  },
+
   // ---------- Accident du travail ----------
   {
     id: 'at-declarer', situation: 'at', organisme: 'Assurance Maladie (CPAM)',
@@ -179,7 +228,59 @@ export const FICHES = [
     ],
     source: { titre: 'Je suis en situation de handicap', url: `${SP}F31029`, verifie: '17 septembre 2024' },
   },
+  // ---------- Recherche d'emploi (version 44) ----------
+  {
+    id: 'chomage-inscription', situation: 'chomage', organisme: 'France Travail',
+    titre: 'S’inscrire à France Travail',
+    resume: 'L’inscription n’est pas obligatoire. Elle donne le statut de demandeur d’emploi : accompagnement, formation, allocation chômage selon la situation.',
+    points: [
+      'Pour s’inscrire : chercher un emploi et être disponible, avoir plus de 16 ans, habiter en France.',
+      'En ligne sur francetravail.fr (« M’inscrire, me réinscrire »), ou dans une agence, ouverte le matin sans rendez-vous.',
+      'La carte Vitale est indispensable. Selon la situation : attestation employeur, derniers bulletins de salaire, arrêt maladie, CV, RIB. Les documents peuvent être envoyés en plusieurs fois.',
+      'Une convocation à un premier entretien arrive ensuite par mail et par courrier.',
+    ],
+    delais: ['Inscription possible dès le lendemain de la fin d’un contrat de travail, ou à la fin du préavis.'],
+    formulaires: [{ titre: 'S’inscrire à France Travail', url: `${SP}R49998` }],
+    source: { titre: 'Chômage : inscription à France Travail', url: `${SP}F1636`, verifie: '10 octobre 2025' },
+  },
+
+  // ---------- Retraite (version 44) ----------
+  {
+    id: 'retraite-demande', situation: 'retraite', organisme: 'Assurance retraite (Carsat)',
+    titre: 'Demander sa retraite',
+    resume: 'Une seule demande en ligne, transmise à toutes les caisses de retraite de base et complémentaires.',
+    points: [
+      'Sur le site officiel Info Retraite, depuis son compte retraite : « Mes démarches / Demander ma retraite ».',
+      'Un outil officiel donne la liste des justificatifs à joindre (scannés ou photographiés).',
+      'La retraite commence toujours le 1er jour d’un mois, et jamais avant la date de la demande.',
+    ],
+    delais: ['Faire la demande au moins 5 mois avant la date de départ souhaitée.'],
+    formulaires: [
+      { titre: 'Info Retraite : mon compte retraite', url: `${SP}R46083` },
+      { titre: 'Liste des justificatifs à joindre', url: `${SP}R71920` },
+    ],
+    source: { titre: 'Comment faire sa demande de retraite lorsqu’on est salarié ?', url: `${SP}F13941`, verifie: '1er septembre 2025' },
+  },
+  {
+    id: 'retraite-anticipee', situation: 'retraite', aussi: ['mdph', 'at'], organisme: 'Assurance retraite (Carsat)',
+    titre: 'Retraite anticipée : handicap, incapacité, inaptitude',
+    resume: 'Trois dispositifs permettent, sous conditions, de partir plus tôt en raison de la santé.',
+    points: [
+      'Handicap : à partir de 55 ans, sous conditions de trimestres cotisés avec une incapacité permanente d’au moins 50 % (ou une situation de handicap comparable).',
+      'Incapacité permanente d’origine professionnelle d’au moins 10 % : à partir de 60 ans, sous conditions.',
+      'Inaptitude au travail reconnue : à partir de 62 ans, sous conditions.',
+      'Pour le départ anticipé pour handicap : demander d’abord une attestation à la Carsat. Si des justificatifs manquent, la MDPH peut fournir des duplicatas de ses décisions.',
+      'La fiche officielle conseille de ne pas arrêter de travailler avant d’avoir la confirmation de toutes ses caisses de retraite.',
+    ],
+    delais: ['L’attestation de la Carsat est délivrée au plus tôt 6 mois avant la date de départ possible.'],
+    formulaires: [
+      { titre: 'Simulateur : conditions de départ anticipé pour handicap', url: `${SP}R64405` },
+      { titre: 'Demande d’attestation de départ anticipé (handicap)', url: `${SP}R73805` },
+      { titre: 'Demande de retraite pour incapacité permanente', url: `${SP}R24448` },
+    ],
+    source: { titre: 'Retraite du salarié handicapé', url: `${SP}F16337`, verifie: '21 août 2025' },
+  },
 ];
 
 export const ficheParId = (id) => FICHES.find((f) => f.id === id) ?? null;
-export const fichesDeSituation = (situation) => FICHES.filter((f) => f.situation === situation);
+export const fichesDeSituation = (situation) => FICHES.filter((f) => f.situation === situation || (f.aussi ?? []).includes(situation));

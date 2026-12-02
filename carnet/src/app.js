@@ -2389,7 +2389,7 @@ const ETAPES_VISITE = [
   { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-surveiller', titre: 'À surveiller',
     texte: 'Les démarches en cours qui ont une date à surveiller, la plus proche d’abord. Touchez-en une pour la mettre à jour. Le carnet n’envoie aucune alerte.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-pistes', titre: 'Pistes selon ma situation',
-    texte: 'Accident du travail, ALD, invalidité, MDPH : touchez votre situation pour voir des démarches souvent liées, résumées d’après Service-Public.gouv.fr avec la date de lecture. « Je commence cette démarche » l’ajoute à votre suivi.' },
+    texte: 'Arrêt maladie, accident du travail, ALD, invalidité, MDPH, recherche d’emploi, retraite : touchez votre situation pour voir des démarches souvent liées, résumées d’après Service-Public.gouv.fr avec la date de lecture. « Je commence cette démarche » l’ajoute à votre suivi.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-contacts', titre: 'Les contacts de mon département',
     texte: 'Choisissez votre département : votre MDPH (téléphone, adresse, fiche officielle), l’Assurance Maladie, la caisse de retraite, et l’annuaire officiel pour les autres organismes.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: () => carteDe('Mes contacts à moi'), titre: 'Mes contacts à moi',
