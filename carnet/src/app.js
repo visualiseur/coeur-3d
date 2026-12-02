@@ -10,7 +10,7 @@ import { GROUPES, POUR_LE_GOUT, SOURCES, CHAMPS_DE_LA_FICHE, RELU_LE } from './a
 import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
-import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, blocAvis } from './affichage.js';
+import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, blocAvis, carteAvisAccueil } from './affichage.js';
 import { situation, navigateurIntegre, estIphone, estInstalle, explicationsInstallation, peutProposer, proposer, quandInstallationChange, copierAdresseCarnet, TEXTE_COPIE_IMPOSSIBLE, AVERTISSEMENT } from './installation.js';
 import { versIso, dateLongue, dateCourte, dateTresCourte, ajouterJours, numeroJour } from './dates.js';
 
@@ -397,6 +397,7 @@ function vueAujourdhui() {
 
   const bandeau = `
     <section class="accueil">
+      ${boutonAide('Accueil')}
       <div class="sur-titre">Aujourd’hui</div>
       <h1>${ech(dateLongue(jour))}</h1>
       <div class="trace-coeur" aria-hidden="true"></div>
@@ -440,7 +441,7 @@ function vueAujourdhui() {
           ${carnetSansRien() ? '<button class="bouton secondaire" data-action="exemple">Voir un exemple</button>' : ''}
         </div>
       </section>
-      ${lienDocuments}${lienSoignant}
+      ${lienDocuments}${lienSoignant}${carteAvisAccueil()}
       ${mention()}`;
   }
 
@@ -510,7 +511,7 @@ function vueAujourdhui() {
         </span><span class="chevron">${ic('chevron', 18)}</span></button></li>`).join('')}</ul>
     </section>` : '';
 
-  return `${bandeau}${carteInstallation()}${carteBrouillon()}${carteProtection()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienSoignant}${lienTabac}${mention()}`;
+  return `${bandeau}${carteInstallation()}${carteBrouillon()}${carteProtection()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienSoignant}${lienTabac}${carteAvisAccueil()}${mention()}`;
 }
 
 // ---------- Tabac : suivi quotidien (version 21) ----------
@@ -660,7 +661,7 @@ function vueSoignant() {
         <span class="chevron">${ic('chevron', 18)}</span>
       </button></li>`;
   };
-  return `<h1 class="titre-page">Espace soignant</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Espace soignant</h1>${boutonAide('Espace soignant')}</div>
     <p class="sous-titre">Les fiches que vos soignants vous ont transmises, telles qu’ils les ont écrites. Touchez une fiche pour la relire en détail.</p>
     <section class="carte">
       <div class="carte-tete"><span class="pastille vert">${ic('fiche')}</span><h2>Fiches reçues</h2><span class="compte">${fiches.length || ''}</span></div>
@@ -867,7 +868,7 @@ function carteBoissons() {
 }
 
 function vueLiquides() {
-  return `<h1 class="titre-page">Liquides</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Liquides</h1>${boutonAide('Liquides et bouteille')}</div>
     <p class="sous-titre">Ma limite de liquide du jour : la bouteille se vide à chaque boisson notée.</p>
     ${bandeauExemple()}${carteBoissons()}
     ${mention()}`;
@@ -946,7 +947,7 @@ function vueSeances() {
   const autresChamps = ['fc_cible_min', 'fc_cible_max', 'fc_ne_pas_depasser', 'ressenti_effort', 'activites_autorisees', 'activites_deconseillees']
     .filter((id) => store.consigneCourante(etat, id)).map(ligneConsigne).join('');
 
-  return `<h1 class="titre-page">Mes séances</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Mes séances</h1>${boutonAide('Séances')}</div>
     <p class="sous-titre">Noter les séances faites, et celles qu’on n’a pas pu faire. C’est un relevé pour vous et votre médecin : le carnet ne le juge pas.</p>
     ${bandeauExemple()}
     <div class="deux-gros">
@@ -998,7 +999,7 @@ function vueDocuments() {
         <span class="meta">${[d.date ? dateCourte(d.date) : '', estPdf(d) ? 'PDF' : 'image', d.taille ? enTaille(d.taille) : ''].filter(Boolean).join(' · ')}</span>
       </span><span class="chevron">${ic('chevron', 18)}</span></button></li>`).join('')}</ul>
     </section>`).join('');
-  return `<h1 class="titre-page">Mes documents</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Mes documents</h1>${boutonAide('Documents')}</div>
     <p class="sous-titre">Ordonnances, prises de sang, comptes rendus : rangés sur ce téléphone, lisibles même sans connexion.</p>
     ${ui.erreurDocument ? `<p class="erreur">${ech(ui.erreurDocument)}</p>` : ''}
     <button class="bouton large" data-action="choisir-document">${ic('plus', 18)} Ajouter un document</button>
@@ -1101,7 +1102,7 @@ function vueFiche() {
   const message = ui.messageFiche ? `<div class="bandeau reception">${ic('coche', 20)}<div class="corps"><b>Fiche enregistrée.</b> ${ech(ui.messageFiche)}</div></div>` : '';
   const remplir = lireBrouillon() ? carteBrouillon() : `<button class="bouton large" data-action="nav:remplir">${ic('fiche', 18)} Remplir toute ma fiche d’un coup</button>`;
 
-  return `<h1 class="titre-page">Ma fiche</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Ma fiche</h1>${boutonAide('Ma fiche')}</div>
     <p class="sous-titre">Ce que vos soignants ont écrit pour vous. Un champ vide reste vide : rien n’est complété à leur place.</p>
     ${message}${bandeauExemple()}${remplir}
     <p class="discret" style="padding:0 2px">Ou touchez une ligne pour changer un seul renseignement. Le poids, le sel et les liquides se règlent aussi depuis l’accueil.</p>
@@ -1262,7 +1263,7 @@ function vueRemplir() {
       <div class="bloc" style="margin-top:16px">${champRemplir(CHAMP_OUBLI, valeurDe(CHAMP_OUBLI.id))}</div>
     </details>`;
 
-  return `<h1 class="titre-page">Remplir ma fiche</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Remplir ma fiche</h1>${boutonAide('Ma fiche')}</div>
     <p class="sous-titre">Recopiez votre fiche de sortie en une fois. Ce que vous tapez est gardé au fur et à mesure : si vous quittez cet écran sans le vouloir, le bouton « Continuer ma fiche » vous ramène ici.</p>
     ${bandeauExemple()}
     <form data-form="remplir" class="formulaire-soignant">
@@ -1310,7 +1311,7 @@ function vuePoids() {
   const consigne = parole('consigne_poids');
   const pesees = [...etat.poids].reverse(); // version 37 : toutes, repliées derrière un bouton
 
-  return `<h1 class="titre-page">Mon poids</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Mon poids</h1>${boutonAide('Poids')}</div>
     ${bandeauExemple()}
     <section class="carte">
       ${derniere
@@ -1377,7 +1378,7 @@ function vueMedicaments() {
     </section>`;
   }).join('');
 
-  return `<h1 class="titre-page">Mes médicaments</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Mes médicaments</h1>${boutonAide('Médicaments')}</div>
     <p class="sous-titre">La liste de votre ordonnance, avec ce à quoi sert chaque médicament.</p>
     ${bandeauExemple()}
     ${cartes || '<section class="carte"><p class="vide">Aucun médicament saisi.</p></section>'}
@@ -1515,7 +1516,7 @@ function vueAlimentation() {
       ${g.note ? `<p class="note-groupe">${ech(g.note)}</p>` : ''}
     </section>`).join('');
 
-  return `<h1 class="titre-page">Alimentation</h1>
+  return `<div class="tete-page"><h1 class="titre-page">Alimentation</h1>${boutonAide('Alimentation')}</div>
     <p class="sous-titre">Ma limite de sel, et ce que chaque aliment en représente.</p>
     ${bandeauExemple()}
 
@@ -1898,6 +1899,11 @@ let visite = null; // { etape, etat, photos, vue, defilement, ui } pendant la vi
 let visiteDansHistorique = false;
 
 /** La carte de l'écran (ou de la fenêtre) dont le titre commence par ce texte. */
+/** Version 39 : le rond « ? » de chaque écran ouvre la partie de la visite qui le concerne. */
+function boutonAide(chapitre) {
+  return `<button class="bouton-rond bouton-aide" data-action="aide:${ech(chapitre)}" aria-label="Aide : ${ech(chapitre)}, la partie de la visite guidée">${ic('aide', 22)}</button>`;
+}
+
 const carteDe = (titre) => [...document.querySelectorAll('.page .carte, .feuille .carte')].find((c) => c.querySelector('h2')?.textContent.trim().startsWith(titre));
 const premierAliment = () => FAMILLES_SEL[0].aliments[0].code;
 
@@ -1954,6 +1960,10 @@ const ETAPES_VISITE = [
     texte: 'Un médicament à prendre seulement si besoin (ici, un exemple) a sa case à part. Cochez-la les jours où vous en avez pris. Le carnet ne dit jamais quand en prendre : c’est l’ordonnance qui le dit.' },
   { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.bouton-urgence', titre: 'Urgence, toujours en haut',
     texte: 'Sur tous les écrans, en haut : le bouton Urgence, et à côté les trois points des réglages. Chacun a son chapitre.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: '.accueil .bouton-aide', titre: 'Le rond « ? »',
+    texte: 'Chaque écran a ce rond, à côté de son titre. Il montre la partie de cette visite qui concerne l’écran, sans refaire toute la visite. Ici, sur l’accueil, il montre l’accueil.' },
+  { chapitre: 'Accueil', vue: 'aujourdhui', cible: () => carteDe('Votre avis'), titre: 'Votre avis, tout en bas',
+    texte: 'Tout en bas de l’accueil : le groupe Facebook des testeurs et un questionnaire anonyme, pour dire ce qui est pratique, ce qui gêne, ce qui manque. N’y écrivez pas d’informations sur votre santé.' },
 
   { chapitre: 'Poids', vue: 'aujourdhui', cible: '.tuiles-accueil [data-action="nav:poids"]', titre: 'Le bouton Poids',
     texte: 'Sur l’accueil, ce bouton ouvre l’écran du poids. Il montre déjà votre poids du jour, ou la dernière pesée s’il n’est pas encore noté.' },
@@ -2083,12 +2093,16 @@ const ETAPES_VISITE = [
   { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Couleurs'), titre: 'Les couleurs',
     texte: 'Quatre jeux de couleurs, au choix. Cela ne change rien à ce qui est écrit.' },
   { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: '.feuille [data-action="visite"]', titre: 'Refaire la visite',
-    texte: 'Cette visite se relance d’ici, quand vous voulez.' },
+    texte: 'Cette visite se relance d’ici, en entier, quand vous voulez. Pour un seul écran : son rond « ? ».' },
+  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: '.feuille a[href="./faq.html"]', titre: 'Questions fréquentes',
+    texte: 'Les questions les plus courantes : installer le carnet, faire une sauvegarde, changer de téléphone, ce que le carnet fait et ne fait pas.' },
+  { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Donner mon avis'), titre: 'Donner mon avis',
+    texte: 'Les mêmes boutons qu’en bas de l’accueil : le groupe Facebook des testeurs et le questionnaire anonyme.' },
   { chapitre: 'Réglages', vue: 'aujourdhui', feuille: { type: 'reglages' }, cible: () => carteDe('Sauvegarde'), titre: 'La sauvegarde',
     texte: 'Tout reste sur ce téléphone : aucun compte, aucun serveur. Si le téléphone est perdu, changé ou vidé, le carnet disparaît. Faites une sauvegarde de temps en temps et gardez le fichier ailleurs (mail, ordinateur). « Reprendre une sauvegarde » la remet sur un nouveau téléphone.' },
 
   { chapitre: 'Fin', vue: 'aujourdhui', titre: 'Fin de la visite',
-    texte: 'Pour commencer votre carnet : « Remplir ma fiche » sur l’accueil. Pour essayer d’abord : « Voir un exemple ». La visite se refait depuis les trois points, en haut à droite.' },
+    texte: 'Pour commencer votre carnet : « Remplir ma fiche » sur l’accueil. Pour essayer d’abord : « Voir un exemple ». La visite se refait depuis les trois points, en haut à droite ; le rond « ? » de chaque écran en montre la partie qui le concerne.' },
 ];
 
 const CHAPITRES_VISITE = [...new Set(ETAPES_VISITE.map((e) => e.chapitre))];
@@ -2096,10 +2110,18 @@ const CHAPITRES_VISITE = [...new Set(ETAPES_VISITE.map((e) => e.chapitre))];
 /** Les guillemets français ne restent jamais seuls en bout de ligne. */
 const insecable = (t) => t.replace(/« /g, '« ').replace(/ »/g, ' »');
 
-function demarrerVisite() {
+/** chapitre : lancée par le rond « ? » d'un écran, la visite ne montre que ce chapitre, à partir de cet écran. */
+function demarrerVisite(chapitre) {
   if (visite) return;
+  let bornes = null;
+  const indices = chapitre ? ETAPES_VISITE.map((e, i) => (e.chapitre === chapitre ? i : -1)).filter((i) => i >= 0) : [];
+  if (indices.length) {
+    const ici = indices.find((i) => ETAPES_VISITE[i].vue === ui.vue)
+      ?? (ui.vue === 'aujourdhui' ? undefined : indices.find((i) => ETAPES_VISITE[i].vue !== 'aujourdhui'));
+    bornes = { debut: ici ?? indices[0], fin: indices[indices.length - 1] };
+  }
   visite = {
-    etape: 0, etat, photos, vue: ui.vue, defilement: window.scrollY,
+    etape: 0, bornes, etat, photos, vue: ui.vue, defilement: window.scrollY,
     ui: { periode: ui.periode, recherche: ui.recherche, rechercheEau: ui.rechercheEau, famillesOuvertes: ui.famillesOuvertes, themesOuverts: ui.themesOuverts, momentsOuverts: ui.momentsOuverts, peseesOuvertes: ui.peseesOuvertes },
   };
   etat = etatDeVisite();
@@ -2109,7 +2131,7 @@ function demarrerVisite() {
   if (feuilleDansHistorique) { feuilleDansHistorique = false; history.replaceState({ visite: true }, '', location.href); }
   else history.pushState({ visite: true }, '', location.href);
   visiteDansHistorique = true;
-  allerEtape(0);
+  allerEtape(bornes ? bornes.debut : 0);
 }
 
 function allerEtape(i) {
@@ -2157,17 +2179,20 @@ function poserVisite() {
   let calque = document.getElementById('visite');
   if (!calque) { calque = document.createElement('div'); calque.id = 'visite'; calque.className = 'visite'; document.body.append(calque); }
   const cible = cibleDeLEtape(e);
-  const derniere = i === ETAPES_VISITE.length - 1;
+  const b = visite.bornes;
+  const derniere = i === (b ? b.fin : ETAPES_VISITE.length - 1);
+  const premiere = i === (b ? b.debut : 0);
   calque.innerHTML = `<div class="visite-ombre"></div><div class="visite-ombre"></div><div class="visite-ombre"></div><div class="visite-ombre"></div><div class="visite-trou"></div>
     <div class="visite-bulle" role="dialog" aria-modal="true" aria-labelledby="visite-titre">
       <div class="visite-tete">
         <select data-visite-chapitre aria-label="Aller à un chapitre de la visite">${CHAPITRES_VISITE.map((c) => `<option ${c === e.chapitre ? 'selected' : ''}>${ech(c)}</option>`).join('')}</select>
-        <span class="visite-compte">${i + 1} / ${ETAPES_VISITE.length}</span>
+        <span class="visite-compte">${b ? `${i - b.debut + 1} / ${b.fin - b.debut + 1}` : `${i + 1} / ${ETAPES_VISITE.length}`}</span>
       </div>
+      ${b ? '<p class="visite-note">Sur un carnet d’exemple : rien n’est enregistré.</p>' : ''}
       <h2 id="visite-titre" tabindex="-1">${ech(e.titre)}</h2>
       <p>${insecable(ech(e.texte))}</p>
       <div class="visite-boutons">
-        <button class="bouton secondaire" data-visite="precedent" ${i === 0 ? 'disabled' : ''}>Précédent</button>
+        <button class="bouton secondaire" data-visite="precedent" ${premiere ? 'disabled' : ''}>Précédent</button>
         <button class="bouton" data-visite="suivant">${derniere ? 'Terminer' : 'Suivant'}</button>
       </div>
       ${derniere ? '' : '<button class="lien-discret" data-visite="quitter">Quitter la visite</button>'}
@@ -2229,13 +2254,15 @@ function placerVisite() {
 
 function actionVisite(quoi) {
   if (!visite) return;
-  if (quoi === 'quitter') finirVisite();
-  else if (quoi === 'precedent' && visite.etape > 0) allerEtape(visite.etape - 1);
-  else if (quoi === 'suivant') { if (visite.etape < ETAPES_VISITE.length - 1) allerEtape(visite.etape + 1); else finirVisite(); }
+  if (quoi === 'quitter') { finirVisite(); return; }
+  const b = visite.bornes;
+  if (quoi === 'precedent' && visite.etape > (b ? b.debut : 0)) allerEtape(visite.etape - 1);
+  else if (quoi === 'suivant') { if (visite.etape < (b ? b.fin : ETAPES_VISITE.length - 1)) allerEtape(visite.etape + 1); else finirVisite(); }
 }
 
 document.addEventListener('change', (evenement) => {
   if (!visite || !evenement.target.matches('[data-visite-chapitre]')) return;
+  visite.bornes = null; // un autre chapitre choisi : la visite entière reprend à partir de lui
   allerEtape(ETAPES_VISITE.findIndex((e) => e.chapitre === evenement.target.value));
 });
 window.addEventListener('resize', placerVisite);
@@ -2441,6 +2468,7 @@ document.addEventListener('click', (evenement) => {
   else if (action === 'suppr-rdv') { if (confirm('Retirer ce rendez-vous ?')) tenter(() => store.retirerRendezVous(etat, a)); }
   else if (action === 'arreter-med') { if (confirm('Retirer ce médicament de la liste du jour ? Les prises déjà cochées sont conservées.')) tenter(() => store.arreterMedicament(etat, a, jour)); }
   else if (action === 'visite') demarrerVisite();
+  else if (action === 'aide') demarrerVisite(a);
   else if (action === 'installer-carnet') proposer().then(() => rendre());
   else if (action === 'installation-plus-tard') { try { localStorage.setItem(CLE_INSTALLATION, aujourdhui()); } catch { /* rien */ } rendre(); }
   else if (action === 'copier-adresse-carnet') copierAdresseCarnet().then((ok) => { cible.textContent = ok ? 'Lien copié' : TEXTE_COPIE_IMPOSSIBLE; });
