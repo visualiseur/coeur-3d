@@ -12,7 +12,7 @@ export const SCHEMA = 1;
 export const FORMAT = 'carnet-coeur';
 
 export function etatVide() {
-  return { schema: SCHEMA, exemple: false, consignes: {}, medicaments: [], prises: {}, poids: [], rendezVous: [], suivi: {}, boissons: {}, reception: null, fichesRecues: [], mesEaux: [], eauChoisie: '', seances: [], medecins: [], tabac: { actif: false, jours: {} }, documents: [] };
+  return { schema: SCHEMA, exemple: false, consignes: {}, medicaments: [], prises: {}, poids: [], rendezVous: [], suivi: {}, boissons: {}, reception: null, fichesRecues: [], mesEaux: [], eauChoisie: '', seances: [], medecins: [], tabac: { actif: false, jours: {} }, documents: [], selNote: {} };
 }
 
 const texte = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -403,6 +403,50 @@ export function selDesEauxDuJour(etat, date) {
   return Math.round(g * 1000) / 1000;
 }
 
+// ---------- La salière du jour (version 40) ----------
+// Ce que la personne note avoir mangé : un nom, le sel en grammes, la portion si elle vient de la liste.
+// Le sel est recopié au moment où il est noté : si la table Ciqual change plus tard, les jours passés ne bougent pas.
+// Le carnet additionne ce qui est noté, il ne juge rien : pas d'alerte, pas de couleur au-delà de la limite.
+
+export const SEL_MAX_PAR_ALIMENT = 30; // g : au-delà, c'est une faute de frappe (100 g de sel pur = 100 g)
+
+/** Le sel d'un aliment noté, en grammes (« 2,85 »). null si ce n'est pas un nombre plausible. */
+export function lireSelG(saisie) {
+  const propre = String(saisie ?? '').toLowerCase().replace(/grammes?|g\b/g, ' ').replace(',', '.').replace(/\s+/g, '');
+  if (!/^\d+(\.\d+)?$/.test(propre)) return null;
+  const n = Number(propre);
+  return n > 0 && n <= SEL_MAX_PAR_ALIMENT ? Math.round(n * 1000) / 1000 : null;
+}
+
+/** Note un aliment mangé dans la salière d'un jour. aliment : { nom, g, portionG?, code? }. */
+export function noterSel(etat, date, aliment, maintenant) {
+  if (!estDateIso(date)) throw new Error('La date est invalide.');
+  const g = lireSelG(aliment?.g);
+  if (g === null) throw new Error(`Quantité de sel illisible : entre 0,01 et ${SEL_MAX_PAR_ALIMENT} g (exemple : 0,8).`);
+  const nom = texte(aliment?.nom).slice(0, 80) || 'Aliment';
+  const note = { nom, g, saisiLe: maintenant };
+  const portion = Math.round(Number(aliment?.portionG));
+  if (Number.isFinite(portion) && portion > 0 && portion <= 5000) note.portionG = portion;
+  if (texte(String(aliment?.code ?? ''))) note.code = texte(String(aliment.code));
+  const duJour = [...((etat.selNote ?? {})[date] ?? []), note];
+  return { ...etat, selNote: { ...(etat.selNote ?? {}), [date]: duJour } };
+}
+
+/** Retire un aliment noté par erreur (par sa position dans la journée). */
+export function retirerSel(etat, date, position) {
+  const selNote = { ...(etat.selNote ?? {}) };
+  const duJour = (selNote[date] ?? []).filter((_, i) => i !== Number(position));
+  if (duJour.length) selNote[date] = duJour; else delete selNote[date];
+  return { ...etat, selNote };
+}
+
+export const selNoteDuJour = (etat, date) => (etat.selNote ?? {})[date] ?? [];
+const arrondiSel = (g) => Math.round(g * 1000) / 1000;
+/** Le sel des aliments notés un jour, en grammes. */
+export const selDesAlimentsDuJour = (etat, date) => arrondiSel(selNoteDuJour(etat, date).reduce((somme, a) => somme + a.g, 0));
+/** Tout le sel noté un jour : les aliments notés et les eaux bues dont on a dit le nom. */
+export const selNoteTotalDuJour = (etat, date) => arrondiSel(selDesAlimentsDuJour(etat, date) + selDesEauxDuJour(etat, date));
+
 /** Une eau recopiée de l'étiquette par la personne (une marque absente de la liste Ciqual). */
 export function ajouterMonEau(etat, { nom, sodium }, maintenant) {
   const n = texte(nom);
@@ -717,6 +761,15 @@ export function valider(donnees) {
     }
   }
 
+  // Absent des carnets enregistrés avant la version 40 : vide dans ce cas.
+  if (donnees.selNote !== undefined) {
+    if (!estObjet(donnees.selNote)) throw new Error('Salière illisible.');
+    for (const [date, duJour] of Object.entries(donnees.selNote)) {
+      if (!Array.isArray(duJour)) throw new Error('Une journée de la salière est illisible.');
+      for (const a of duJour) etat = noterSel(etat, date, a, texte(a?.saisiLe));
+    }
+  }
+
   // Absents des carnets enregistrés avant la version 16 : vides dans ce cas.
   if (donnees.mesEaux !== undefined) {
     if (!Array.isArray(donnees.mesEaux)) throw new Error('Eaux illisibles.');
@@ -836,6 +889,9 @@ export function etatExemple(aujourdhui) {
   e = basculerPrise(e, aujourdhui, e.medicaments[0].id, 'matin', quand);
   e = boire(e, aujourdhui, 250, quand);
   e = boire(e, aujourdhui, 200, quand, { code: '76049', nom: 'St-Yorre, gazeuse', sodiumMgL: 1710 });
+  // Version 40 : deux aliments notés dans la salière (teneurs Ciqual : baguette 1,25 g, camembert 1,45 g pour 100 g).
+  e = noterSel(e, aujourdhui, { nom: 'Pain blanc, baguette', g: 1, portionG: 80, code: '7001' }, quand);
+  e = noterSel(e, aujourdhui, { nom: 'Camembert', g: 0.435, portionG: 30, code: '12001' }, quand);
   e = noterSeance(e, { date: ajouterJours(aujourdhui, -3), fait: true, type: 'Marche', duree: '30' }, quand);
   e = noterSeance(e, { date: ajouterJours(aujourdhui, -1), fait: false, raison: 'Fatigue' }, quand);
   e = ajouterMedecin(e, { nom: 'Dr Essai 1', fonction: 'cardiologue' }, quand);
@@ -886,6 +942,11 @@ export function retirerExemple(etat) {
     const gardees = duJour.filter((b) => !deLExemple(b.saisiLe));
     if (gardees.length) boissons[date] = gardees;
   }
+  const selNote = {};
+  for (const [date, duJour] of Object.entries(etat.selNote ?? {})) {
+    const gardes = duJour.filter((a) => !deLExemple(a.saisiLe));
+    if (gardes.length) selNote[date] = gardes;
+  }
   const rdvExemple = (r) => deLExemple(r.saisiLe) || (!r.saisiLe && debutIdRdv && r.id.startsWith(debutIdRdv));
 
   return {
@@ -896,6 +957,7 @@ export function retirerExemple(etat) {
       consignes,
       prises,
       boissons,
+      selNote,
       medicaments: etat.medicaments.filter((m) => !retire.has(m.id)),
       poids: etat.poids.filter((p) => !deLExemple(p.saisiLe)),
       rendezVous: etat.rendezVous.filter((r) => !rdvExemple(r)),
@@ -910,6 +972,7 @@ export function ajoutsSurExemple(etat) {
   const { etat: reste } = retirerExemple(etat);
   const nbConsignes = Object.values(reste.consignes).reduce((n, v) => n + v.length, 0);
   const nbBoissons = Object.values(reste.boissons ?? {}).reduce((n, v) => n + v.length, 0);
+  const nbSel = Object.values(reste.selNote ?? {}).reduce((n, v) => n + v.length, 0);
   const nbPrises = Object.values(reste.prises).reduce((n, v) => n + Object.keys(v).length, 0);
   const nbTabac = Object.keys(reste.tabac?.jours ?? {}).length;
   const mots = [
@@ -917,7 +980,7 @@ export function ajoutsSurExemple(etat) {
     [reste.rendezVous.length, 'rendez-vous', 'rendez-vous'], [(reste.seances ?? []).length, 'séance', 'séances'],
     [(reste.medecins ?? []).length, 'médecin', 'médecins'], [(reste.documents ?? []).length, 'document', 'documents'],
     [(reste.fichesRecues ?? []).length, 'fiche reçue', 'fiches reçues'], [(reste.mesEaux ?? []).length, 'eau recopiée', 'eaux recopiées'],
-    [nbBoissons, 'boisson', 'boissons'], [nbPrises, 'prise cochée', 'prises cochées'], [nbTabac, 'jour de tabac', 'jours de tabac'],
+    [nbBoissons, 'boisson', 'boissons'], [nbSel, 'aliment noté', 'aliments notés'], [nbPrises, 'prise cochée', 'prises cochées'], [nbTabac, 'jour de tabac', 'jours de tabac'],
   ];
   return mots.filter(([n]) => n > 0).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
 }
