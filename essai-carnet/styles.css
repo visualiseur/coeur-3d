@@ -105,6 +105,11 @@ h1, h2, h3, p { margin: 0; }
 .pastille.primaire { background: var(--primaire-clair); color: var(--primaire); }
 
 .titre-page { font-size: 1.5rem; letter-spacing: -0.02em; padding: 4px 2px 0; }
+/* Version 39 : le rond « ? » à côté du titre de chaque écran, et dans le bandeau de l'accueil. */
+.tete-page { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bouton-aide { flex: none; color: var(--primaire); }
+.accueil .bouton-aide { position: absolute; top: 14px; right: 14px; z-index: 2; color: #fff; background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.45); }
+.visite-note { font-size: 0.85rem; color: var(--encre-douce); margin: -2px 0 6px; }
 .sous-titre { color: var(--encre-douce); font-size: 0.95rem; padding: 0 2px; margin-top: -10px; }
 
 .discret { color: var(--encre-douce); font-size: 0.92rem; }

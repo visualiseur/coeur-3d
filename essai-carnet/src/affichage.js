@@ -1,7 +1,7 @@
 // Petits outils d'affichage communs au carnet et à la page soignant.
 
 // À changer avec VERSION dans sw.js à chaque mise en ligne : c'est ce qui dit quelle version on a sous les yeux.
-export const VERSION_APPLI = 38;
+export const VERSION_APPLI = 39;
 
 // Version 35 : deux copies du carnet à la même adresse de base, donc avec la même mémoire du téléphone :
 // …/carnet/ (stable, pour les testeurs et le vrai carnet) et …/essai-carnet/ (zone d'essai, chaque changement y passe
@@ -16,6 +16,19 @@ export const LIEN_AVIS = 'https://docs.google.com/forms/d/e/1FAIpQLSdr2qDtKfw6W8
 // Version 37 : le groupe Facebook des testeurs (privé, adhésion acceptée par l'administrateur).
 export const LIEN_GROUPE = 'https://www.facebook.com/groups/1701930438391575';
 
+/** Version 39 : la carte « Votre avis » en bas de l'accueil, courte : les deux boutons côte à côte. */
+export function carteAvisAccueil() {
+  return `<section class="carte">
+    <div class="carte-tete"><span class="pastille primaire">${ic('avis')}</span><h2>Votre avis sur le carnet</h2></div>
+    <p class="discret">C’est une version d’essai : dites ce qui est pratique, ce qui gêne, ce qui manque. Sans y écrire d’informations sur votre santé.</p>
+    <div class="rangee" style="margin-top:12px">
+      <a class="bouton" href="${ech(LIEN_GROUPE)}" target="_blank" rel="noopener">Groupe Facebook</a>
+      ${LIEN_AVIS ? `<a class="bouton secondaire" href="${ech(LIEN_AVIS)}" target="_blank" rel="noopener">Questionnaire</a>` : ''}
+    </div>
+    <p class="discret" style="margin-top:6px">Le groupe est privé (compte Facebook nécessaire).${LIEN_AVIS ? ' Le questionnaire est anonyme, sans compte.' : ''}</p>
+  </section>`;
+}
+
 /** Le bloc « Donner mon avis » (Réglages et questions fréquentes) : le groupe, et le questionnaire s'il existe. */
 export function blocAvis() {
   return `<p class="discret">Ce qui est pratique, ce qui gêne, ce qui manque : votre avis aide à améliorer le carnet. Merci de ne pas y écrire d’informations sur votre santé.</p>
@@ -28,6 +41,8 @@ export function blocAvis() {
 export const ech = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const TRACES = {
+  aide: '<circle cx="12" cy="12" r="9"/><path d="M9.600 9.400a2.500 2.500 0 0 1 4.800.900c0 1.700-2.400 2.200-2.400 3.700M12 17.200h.010"/>',
+  avis: '<path d="M5 4.500h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-7l-4.500 3.500V17H5a2 2 0 0 1-2-2V6.500a2 2 0 0 1 2-2Z"/>',
   coeur: '<path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.9a4.3 4.3 0 0 1 7.5 2.6c0 5.400-7.500 10-7.500 10Z"/>',
   soleil: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300 7 7M17 17l1.700 1.700M18.700 5.300 17 7M7 17l-1.700 1.700"/>',
   fiche: '<rect x="5" y="4" width="14" height="17" rx="2.500"/><path d="M9 4.500V3h6v1.500M8.500 10h7M8.500 14h7M8.500 18h4"/>',
