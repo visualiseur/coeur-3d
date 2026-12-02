@@ -324,6 +324,16 @@ input:focus, textarea:focus { outline: none; border-color: var(--primaire); box-
 .repere .discret { margin-top: 4px; }
 .etiquette.vert { background: var(--vert-clair); color: var(--vert); }
 /* Version 42 : mes démarches. */
+/* Version 43 : pistes selon la situation. */
+.puces-situation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.puce-situation { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--trait); background: var(--carte, #fff); color: var(--encre); font: inherit; cursor: pointer; }
+.puce-situation small { color: var(--encre-pale); font-size: 0.8rem; line-height: 1.2; }
+.puce-situation.choisie { border-color: var(--bleu); background: var(--bleu-clair); }
+.titre-situation { font-size: 1rem; margin: 16px 0 4px; }
+.fiche-demarche { display: grid; gap: 6px; margin-bottom: 14px; }
+.fiche-demarche p { margin: 0; }
+.fiche-demarche .liens { display: grid; gap: 6px; }
+.source-fiche { font-size: 0.85rem; color: var(--encre-pale); border-top: 1px solid var(--trait); padding-top: 10px; margin-top: 8px !important; }
 .etiquette.bleu { background: var(--bleu-clair); color: var(--bleu); }
 .meta.a-surveiller { color: var(--ambre); font-weight: 700; }
 .organisme { border-top: 1px solid var(--trait); padding-top: 12px; margin-top: 12px; display: grid; gap: 3px; font-size: 0.95rem; }
