@@ -10,6 +10,7 @@ import { GROUPES, POUR_LE_GOUT, SOURCES, CHAMPS_DE_LA_FICHE, RELU_LE } from './a
 import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
 import { DEPARTEMENTS, ANNUAIRE_LU_LE } from './annuaire-demarches.js';
+import { SITUATIONS, FICHES_LUES_LE, ficheParId, fichesDeSituation } from './fiches-demarches.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
 import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, blocAvis, carteAvisAccueil } from './affichage.js';
 import { situation, navigateurIntegre, estIphone, estInstalle, explicationsInstallation, peutProposer, proposer, quandInstallationChange, copierAdresseCarnet, TEXTE_COPIE_IMPOSSIBLE, AVERTISSEMENT } from './installation.js';
@@ -1199,6 +1200,7 @@ function vueDemarches() {
     ${surveiller}
     ${autres.length ? liste(aSurveiller.length ? 'Les autres, en cours' : 'En cours', autres, 'demarches') : enCours.length ? '' : '<section class="carte"><p class="vide">Aucune démarche notée. Touchez « Noter une démarche » : une demande à la MDPH, un arrêt de travail à envoyer, un recours…</p></section>'}
     ${terminees.length ? `<details class="carte replie"><summary><b>Terminées</b> <span class="compte">${terminees.length}</span></summary><ul class="liste">${terminees.map((d) => ligneDemarche(d, jour)).join('')}</ul></details>` : ''}
+    ${cartePistes()}
     ${carteContactsOfficiels()}
     ${carteMesContacts()}
     <section class="carte">
@@ -1210,6 +1212,43 @@ function vueDemarches() {
       </ul>
     </section>
     ${mention()}`;
+}
+
+// Version 43 : des pistes selon la situation choisie, résumées d'après Service-Public.gouv.fr.
+const demarcheDejaNotee = (f) => (etat.demarches ?? []).find((d) => d.quoi === f.titre && store.demarcheEnCours(d)) ?? null;
+
+function cartePistes() {
+  const choisies = etat.situations ?? [];
+  const blocs = SITUATIONS.filter((s) => choisies.includes(s.id)).map((s) => `<h3 class="titre-situation">${ech(s.titre)}</h3>
+      <ul class="liste">${fichesDeSituation(s.id).map((f) => `<li><button class="ligne" data-action="ouvrir:fiche-demarche:${f.id}"><span class="corps">
+        <span class="valeur">${ech(f.titre)}</span>${demarcheDejaNotee(f) ? ' <span class="etiquette vert">Dans mes démarches</span>' : ''}<br>
+        <span class="meta">${ech(f.organisme)}</span>
+      </span><span class="chevron">${ic('chevron', 18)}</span></button></li>`).join('')}</ul>`).join('');
+  return `<section class="carte carte-pistes">
+      <div class="carte-tete"><span class="pastille bleu">${ic('fiche')}</span><h2>Pistes selon ma situation</h2></div>
+      <p class="discret">Touchez une ou plusieurs situations : le carnet montre des démarches souvent liées, résumées d’après Service-Public.gouv.fr. Il ne dit pas à quoi vous avez droit.</p>
+      <div class="puces-situation">${SITUATIONS.map((s) => `<button class="puce-situation${choisies.includes(s.id) ? ' choisie' : ''}" data-action="situation:${s.id}" aria-pressed="${choisies.includes(s.id)}"><b>${ech(s.titre)}</b><small>${ech(s.detail)}</small></button>`).join('')}</div>
+      ${blocs}
+    </section>`;
+}
+
+function feuilleFicheDemarche(id) {
+  const f = ficheParId(id);
+  if (!f) return `<div class="feuille-tete"><h2>Fiche introuvable</h2><button class="bouton-rond" data-action="fermer" aria-label="Fermer">${ic('croix', 18)}</button></div>`;
+  const deja = demarcheDejaNotee(f);
+  const liste = (titre, items) => (items.length ? `<h3 class="titre-situation">${titre}</h3><ul class="liste-simple">${items.map((x) => `<li>${ech(x)}</li>`).join('')}</ul>` : '');
+  return `<div class="feuille-tete"><h2>${ech(f.titre)}</h2><button class="bouton-rond" data-action="fermer" aria-label="Fermer">${ic('croix', 18)}</button></div>
+    <div class="fiche-demarche">
+      <p>${ech(f.resume)}</p>
+      <p class="meta">Auprès de : <b>${ech(f.organisme)}</b></p>
+      ${liste('Comment ça se passe', f.points)}
+      ${liste('Délais', f.delais)}
+      ${f.formulaires.length ? `<h3 class="titre-situation">Liens officiels</h3><div class="liens">${f.formulaires.map((l) => `<a class="lien-externe" href="${ech(l.url)}" target="_blank" rel="noopener">${ech(l.titre)}</a>`).join('')}</div>` : ''}
+      ${f.aide ? `<p class="discret">Pour se faire aider : ${ech(f.aide)}</p>` : ''}
+      <p class="source-fiche">Résumé de la fiche officielle « <a class="lien-externe" href="${ech(f.source.url)}" target="_blank" rel="noopener">${ech(f.source.titre)}</a> », Service-Public.gouv.fr (DILA), vérifiée le ${ech(f.source.verifie)}, lue par le carnet le ${dateCourte(FICHES_LUES_LE)}. La fiche officielle fait foi ; une assistante sociale peut vous dire si cette démarche vous concerne.</p>
+    </div>
+    ${deja ? `<button class="bouton neutre large" data-action="ouvrir:demarche:${deja.id}">Déjà dans mes démarches : la voir</button>`
+      : `<button class="bouton large" data-action="commencer-fiche:${f.id}">${ic('plus', 18)} Je commence cette démarche</button>`}`;
 }
 
 function feuilleDemarche(id) {
@@ -2060,6 +2099,7 @@ function feuille() {
     : type === 'seance' ? feuilleSeance(arg)
     : type === 'document' ? feuilleDocument(arg)
     : type === 'demarche' ? feuilleDemarche(arg)
+    : type === 'fiche-demarche' ? feuilleFicheDemarche(arg)
     : type === 'ajout-document' ? feuilleAjoutDocument()
     : type === 'modif-document' ? (() => { const d = etat.documents.find((x) => x.id === arg); return d ? formulaireDocument(d, 'Renommer, classer', 'modif-document', d.id) : ''; })()
     : feuilleReglages();
@@ -2348,6 +2388,8 @@ const ETAPES_VISITE = [
     texte: 'Ce que vous avez entamé, auprès de qui, où elle en est, son numéro de dossier, et une date à surveiller : une relance, une réponse attendue.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-surveiller', titre: 'À surveiller',
     texte: 'Les démarches en cours qui ont une date à surveiller, la plus proche d’abord. Touchez-en une pour la mettre à jour. Le carnet n’envoie aucune alerte.' },
+  { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-pistes', titre: 'Pistes selon ma situation',
+    texte: 'Accident du travail, ALD, invalidité, MDPH : touchez votre situation pour voir des démarches souvent liées, résumées d’après Service-Public.gouv.fr avec la date de lecture. « Je commence cette démarche » l’ajoute à votre suivi.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-contacts', titre: 'Les contacts de mon département',
     texte: 'Choisissez votre département : votre MDPH (téléphone, adresse, fiche officielle), l’Assurance Maladie, la caisse de retraite, et l’annuaire officiel pour les autres organismes.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: () => carteDe('Mes contacts à moi'), titre: 'Mes contacts à moi',
@@ -2726,6 +2768,11 @@ document.addEventListener('click', (evenement) => {
     const g = calculerEtiquette(bloc);
     const portionG = bloc.querySelector('[data-entree="portion"]').value.replace(',', '.');
     if (tenter(() => store.noterSel(etat, jour, { nom: 'Produit (étiquette)', g, portionG }, maintenant()), { fermer: false })) montrerSaliere();
+  }
+  else if (action === 'situation') tenter(() => store.basculerSituation(etat, a), { fermer: false });
+  else if (action === 'commencer-fiche') {
+    const f = ficheParId(a);
+    if (f) tenter(() => store.ajouterDemarche(etat, { quoi: f.titre, organisme: f.organisme, etat: 'a_faire', notes: `D’après la fiche « ${f.source.titre} » (Service-Public.gouv.fr).` }, maintenant()));
   }
   else if (action === 'retirer-demarche') { if (confirm('Retirer cette démarche du carnet ?')) tenter(() => store.retirerDemarche(etat, a)); }
   else if (action === 'retirer-contact') { if (confirm(`${cible.getAttribute('aria-label') ?? 'Retirer ce contact'} ?`)) tenter(() => store.retirerContactDemarche(etat, a), { fermer: false }); }

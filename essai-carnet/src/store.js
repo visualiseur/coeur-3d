@@ -12,7 +12,7 @@ export const SCHEMA = 1;
 export const FORMAT = 'carnet-coeur';
 
 export function etatVide() {
-  return { schema: SCHEMA, exemple: false, consignes: {}, medicaments: [], prises: {}, poids: [], rendezVous: [], suivi: {}, boissons: {}, reception: null, fichesRecues: [], mesEaux: [], eauChoisie: '', seances: [], medecins: [], tabac: { actif: false, jours: {} }, documents: [], selNote: {}, demarches: [], contactsDemarches: [], departement: '' };
+  return { schema: SCHEMA, exemple: false, consignes: {}, medicaments: [], prises: {}, poids: [], rendezVous: [], suivi: {}, boissons: {}, reception: null, fichesRecues: [], mesEaux: [], eauChoisie: '', seances: [], medecins: [], tabac: { actif: false, jours: {} }, documents: [], selNote: {}, demarches: [], contactsDemarches: [], departement: '', situations: [] };
 }
 
 const texte = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -566,6 +566,14 @@ export function choisirDepartement(etat, code) {
   return { ...etat, departement: c };
 }
 
+/** Les situations choisies dans « Pistes selon ma situation » (version 43) : elles n'affichent que des fiches. */
+export const SITUATIONS_DEMARCHES = ['at', 'ald', 'invalidite', 'mdph'];
+export function basculerSituation(etat, id) {
+  if (!SITUATIONS_DEMARCHES.includes(id)) throw new Error('Situation inconnue.');
+  const avant = etat.situations ?? [];
+  return { ...etat, situations: avant.includes(id) ? avant.filter((s) => s !== id) : SITUATIONS_DEMARCHES.filter((s) => s === id || avant.includes(s)) };
+}
+
 /** Un contact noté par la personne : son assistante sociale, son conseiller… */
 export function ajouterContactDemarche(etat, { nom, role, telephone, notes }, maintenant) {
   const n = texte(nom).slice(0, 80);
@@ -858,6 +866,10 @@ export function valider(donnees) {
     });
   }
   if (donnees.departement !== undefined) etat = choisirDepartement(etat, donnees.departement);
+  if (donnees.situations !== undefined) {
+    if (!Array.isArray(donnees.situations)) throw new Error('Situations illisibles.');
+    etat.situations = SITUATIONS_DEMARCHES.filter((s) => donnees.situations.includes(s));
+  }
 
   // Absent des carnets enregistrés avant la version 40 : vide dans ce cas.
   if (donnees.selNote !== undefined) {
@@ -995,6 +1007,7 @@ export function etatExemple(aujourdhui) {
   e = ajouterDemarche(e, { quoi: 'Envoyer l’arrêt de travail (exemple)', organisme: 'Assurance Maladie (CPAM)', etat: 'a_faire', surveillerLe: ajouterJours(aujourdhui, 1) }, quand);
   e = ajouterContactDemarche(e, { nom: 'Assistante sociale (exemple)', role: 'Service social', telephone: '00 00 00 00 00' }, quand);
   e = choisirDepartement(e, '69');
+  e = basculerSituation(basculerSituation(e, 'ald'), 'mdph');
   e = noterSeance(e, { date: ajouterJours(aujourdhui, -3), fait: true, type: 'Marche', duree: '30' }, quand);
   e = noterSeance(e, { date: ajouterJours(aujourdhui, -1), fait: false, raison: 'Fatigue' }, quand);
   e = ajouterMedecin(e, { nom: 'Dr Essai 1', fonction: 'cardiologue' }, quand);
@@ -1064,6 +1077,7 @@ export function retirerExemple(etat) {
       demarches: (etat.demarches ?? []).filter((d) => !deLExemple(d.saisiLe)),
       contactsDemarches: (etat.contactsDemarches ?? []).filter((c) => !deLExemple(c.saisiLe)),
       departement: etat.exemple ? '' : etat.departement,
+      situations: etat.exemple ? [] : (etat.situations ?? []),
       medicaments: etat.medicaments.filter((m) => !retire.has(m.id)),
       poids: etat.poids.filter((p) => !deLExemple(p.saisiLe)),
       rendezVous: etat.rendezVous.filter((r) => !rdvExemple(r)),
