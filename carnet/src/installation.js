@@ -86,7 +86,7 @@ function blocIntegre({ appli, iphone }) {
     ])}
     <textarea class="lien-a-copier" readonly rows="2" aria-label="Lien du carnet">${ech(adresseCarnet())}</textarea>
     <div class="rangee">
-      ${iphone ? '' : `<a class="bouton" href="${ech(lienVersChrome())}">Ouvrir dans Chrome</a>`}
+      ${estAndroid() ? `<a class="bouton" href="${ech(lienVersChrome())}">Ouvrir dans Chrome</a>` : ''}
       <button class="bouton secondaire" type="button" data-action="copier-adresse-carnet">Copier le lien</button>
     </div>
     <p class="discret">Si rien ne marche : copiez le lien, ouvrez ${iphone ? 'Safari' : 'Chrome'} vous-même, et collez-le dans la barre d’adresse en haut.</p>
@@ -126,9 +126,11 @@ const gestesFirefox = () => `<h4>Avec Firefox</h4>${etapes([
 ])}`;
 
 /** Le plus sûr si les menus ne correspondent pas : passer par Chrome. */
+// Version 50 : le bouton « Ouvrir dans Chrome » (adresse intent://) n'existe que sur Android. Touché sur un iPhone,
+// Safari répond « l'adresse n'est pas valide » (signalé par un testeur le 2 décembre).
 const versChrome = () => `<h4>Si vous ne trouvez pas : passez par Chrome</h4>
-  <p class="discret">Chrome est installé sur presque tous les téléphones Android. Ce bouton y ouvre le carnet ; suivez ensuite les gestes « Avec Chrome ».</p>
-  <div class="rangee"><a class="bouton secondaire" href="${ech(lienVersChrome())}">Ouvrir dans Chrome</a><button class="bouton neutre" type="button" data-action="copier-adresse-carnet">Copier le lien</button></div>
+  <p class="discret">Chrome est installé sur presque tous les téléphones Android. ${estAndroid() ? 'Ce bouton y ouvre le carnet' : 'Copiez le lien et collez-le dans la barre d’adresse de Chrome'} ; suivez ensuite les gestes « Avec Chrome ».</p>
+  <div class="rangee">${estAndroid() ? `<a class="bouton secondaire" href="${ech(lienVersChrome())}">Ouvrir dans Chrome</a>` : ''}<button class="bouton neutre" type="button" data-action="copier-adresse-carnet">Copier le lien</button></div>
   <textarea class="lien-a-copier" readonly rows="2" aria-label="Lien du carnet">${ech(adresseCarnet())}</textarea>`;
 
 function blocAndroid({ bouton, surAndroid }) {
