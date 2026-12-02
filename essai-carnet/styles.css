@@ -356,6 +356,18 @@ input:focus, textarea:focus { outline: none; border-color: var(--primaire); box-
 .bouteille .vague { fill: #9ccdf3; opacity: 0.9; }
 .bouteille .traits line { stroke: #8fb6de; stroke-width: 2; stroke-linecap: round; }
 .bloc-bouteille .chiffres { flex: 1; min-width: 0; }
+/* Version 40 : la salière du jour, sur le modèle de la bouteille. */
+.saliere { width: 104px; height: auto; flex: none; }
+.saliere .verre { fill: #ffffff; }
+.saliere .contour { fill: none; stroke: #d6b68a; stroke-width: 3; stroke-linejoin: round; }
+.saliere .couvercle, .saliere .bague { fill: #b9c2c9; }
+.saliere .trous circle { fill: #6d7880; }
+.saliere .sel { fill: #eef0f2; }
+.saliere .grains circle { fill: #bcc5cc; }
+.saliere .traits line { stroke: #d6b68a; stroke-width: 2; stroke-linecap: round; }
+.journal-sel button { text-align: left; }
+.sel-autre { margin-top: 12px; }
+.sel-autre > summary { cursor: pointer; color: var(--primaire); font-weight: 650; font-size: 0.92rem; }
 
 .recipients { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .recipient {

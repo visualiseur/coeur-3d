@@ -552,6 +552,7 @@ function tuilesAccueil() {
   const pesee = etat.poids.find((p) => p.date === jour);
   const derniere = etat.poids[etat.poids.length - 1];
   const sel = store.limiteSelG(etat);
+  const selNote = store.selNoteTotalDuJour(etat, jour);
   const limite = store.limiteBoissonsMl(etat);
   const reste = limite === null ? null : limite - store.totalBuMl(etat, jour);
   const tuile = (vue, couleur, icone, titre, valeur, detail) => `<button class="tuile-accueil ${couleur}" data-action="nav:${vue}">
@@ -559,7 +560,7 @@ function tuilesAccueil() {
     </button>`;
   return `<div class="tuiles-accueil">
     ${tuile('poids', 'primaire', 'balance', 'Poids', pesee ? `${nombre(pesee.kg)} kg` : 'À noter', pesee ? 'noté aujourd’hui' : derniere ? `dernier : ${nombre(derniere.kg)} kg` : 'aucune pesée')}
-    ${tuile('alimentation', 'ambre', 'alimentation', 'Alimentation', sel === null ? 'À régler' : `${sel.toLocaleString('fr-FR')} g de sel`, sel === null ? 'ma limite de sel' : 'ma limite par jour')}
+    ${tuile('alimentation', 'ambre', 'alimentation', 'Alimentation', sel === null ? 'À régler' : `${sel.toLocaleString('fr-FR')} g de sel`, sel === null ? 'ma limite de sel' : selNote > 0 ? `${enGrammesCourts(selNote)} notés sur ${sel.toLocaleString('fr-FR')} g` : 'ma limite par jour')}
     ${tuile('liquides', 'bleu', 'goutte', 'Liquides', reste === null ? 'À régler' : reste >= 0 ? enMl(reste) : `+ ${enMl(-reste)}`, reste === null ? 'ma limite de liquide' : reste >= 0 ? 'restent aujourd’hui' : 'au-delà de la limite')}
     ${tuile('seances', 'vert', 'activite', 'Séances', valeurTuileSeances(), 'faites cette semaine')}
   </div>`;
@@ -891,6 +892,76 @@ function carteLimiteSel() {
       <div style="flex:1"><div class="discret">Ma limite de sel</div><div class="grand-nombre">${limite.toLocaleString('fr-FR')}<small>g par jour</small></div></div>
       <button class="lien" data-action="ouvrir:consigne:sel_limite">Modifier</button>
     </div>
+  </section>`;
+}
+
+// ---------- La salière du jour (version 40) ----------
+
+/** « 3,7 g » : une décimale, pour les grands nombres et la tuile de l'accueil. */
+const enGrammesCourts = (g) => `${(Math.round(g * 10) / 10).toLocaleString('fr-FR')} g`;
+
+/** La salière : pleine de la limite de sel écrite sur la fiche, elle se vide de ce qui a été noté. */
+function svgSaliere(limite, note) {
+  const reste = Math.max(0, limite - note);
+  const haut = 92, bas = 236; // le sel, du haut au fond du corps de verre
+  const niveau = bas - (reste / limite) * (bas - haut);
+  const forme = 'M30 78H90L98 226A14 14 0 0 1 84 240H36A14 14 0 0 1 22 226Z';
+  const grains = [];
+  for (let y = bas - 6, rang = 0; y > niveau + 3; y -= 9, rang += 1) for (let x = 30 + (rang % 2) * 5; x < 94; x += 11) grains.push(`<circle cx="${x}" cy="${y}" r="1.6"/>`);
+  const traits = [0.25, 0.5, 0.75].map((f) => { const y = bas - f * (bas - haut); return `<line x1="84" x2="96" y1="${y}" y2="${y}"/>`; }).join('');
+  return `<svg class="saliere" viewBox="0 0 120 250" role="img" aria-label="Salière du jour : il reste ${enGrammesCourts(reste)} sur ${enGrammesCourts(limite)}">
+    <defs><clipPath id="dans-saliere"><path d="${forme}"/></clipPath></defs>
+    <path d="M28 78C28 46 40 30 60 30S92 46 92 78Z" class="couvercle"/>
+    <g class="trous"><circle cx="50" cy="50" r="3"/><circle cx="60" cy="44" r="3"/><circle cx="70" cy="50" r="3"/><circle cx="55" cy="62" r="3"/><circle cx="65" cy="62" r="3"/></g>
+    <rect x="24" y="72" width="72" height="10" rx="4" class="bague"/>
+    <path d="${forme}" class="verre"/>
+    <g clip-path="url(#dans-saliere)">
+      <rect x="0" y="${niveau.toFixed(1)}" width="120" height="${(250 - niveau).toFixed(1)}" class="sel"/>
+      <g class="grains">${grains.join('')}</g>
+    </g>
+    <g class="traits">${traits}</g>
+    <path d="${forme}" class="contour"/>
+  </svg>`;
+}
+
+function carteSaliere() {
+  const limite = store.limiteSelG(etat);
+  if (limite === null) return carteLimiteSel();
+  const jour = aujourdhui();
+  const aliments = store.selNoteDuJour(etat, jour);
+  const deLEau = store.selDesEauxDuJour(etat, jour);
+  const note = store.selNoteTotalDuJour(etat, jour);
+  const reste = Math.round((limite - note) * 1000) / 1000;
+  const ecrit = store.consigneCourante(etat, 'sel_limite');
+  const journal = aliments.length ? `<div class="journal-boissons journal-sel">${aliments.map((a, i) => `<button data-action="retirer-sel:${i}" aria-label="Retirer ${ech(a.nom)}${a.portionG ? `, ${a.portionG} g` : ''}"><span>${ech(a.nom)}${a.portionG ? ` · ${a.portionG} g` : ''} · ${enGrammesDeSel(a.g)} de sel</span>${ic('croix', 14)}</button>`).join('')}</div>
+    <p class="discret" style="margin-top:6px">Touchez un aliment pour le retirer s’il a été noté par erreur.</p>` : '';
+  return `<section class="carte carte-saliere">
+    <div class="carte-tete"><span class="pastille ambre">${ic('alimentation')}</span><h2>Ma salière du jour</h2><button class="lien" data-action="ouvrir:consigne:sel_limite">Modifier</button></div>
+    <div class="bloc-bouteille">
+      ${svgSaliere(limite, note)}
+      <div class="chiffres">
+        <div class="discret">${reste >= 0 ? 'Il reste' : 'Au-delà de la limite écrite'}</div>
+        <div class="grand-nombre">${(Math.round(Math.abs(reste) * 10) / 10).toLocaleString('fr-FR')}<small>g de sel</small></div>
+        <div class="discret" style="margin-top:8px">Noté aujourd’hui : <b>${note > 0 ? enGrammesDeSel(note) : '0 g'}</b></div>
+        ${note > 0 ? `<div class="discret">aliments ${enGrammesDeSel(store.selDesAlimentsDuJour(etat, jour))}${deLEau > 0 ? ` · eau bue ${enGrammesDeSel(deLEau)}` : ''}</div>` : ''}
+        <div class="discret">Ma limite : <b>${limite.toLocaleString('fr-FR')} g par jour</b></div>
+        ${ecrit?.auteur ? `<div class="meta" style="font-size:0.8rem;color:var(--encre-pale);margin-top:4px">${origine(ecrit)}</div>` : ''}
+      </div>
+    </div>
+    ${journal}
+    <p class="discret" style="margin-top:10px"><b>Pour noter un aliment</b> : cherchez-le dans la liste plus bas, écrivez votre portion, puis touchez « Je l’ai mangé ».</p>
+    <details class="sel-autre" ${ui.erreurSel ? 'open' : ''}>
+      <summary>Noter un autre produit (sel lu sur l’étiquette)</summary>
+      <form data-form="sel-note" style="margin-top:10px">
+        <div class="deux">
+          <label class="champ">Ce que j’ai mangé<input type="text" name="nom" placeholder="Plat préparé" autocomplete="off"></label>
+          <label class="champ">Sel<span class="champ-unite"><input type="text" name="g" inputmode="decimal" placeholder="1,2" autocomplete="off" required><span>g</span></span></label>
+        </div>
+        <button class="bouton secondaire large" type="submit">Je l’ai mangé</button>
+      </form>
+      ${ui.erreurSel ? `<p class="erreur" style="margin-top:10px">${ech(ui.erreurSel)}</p>` : ''}
+    </details>
+    <p class="discret" style="margin-top:10px">Seulement ce que vous avez noté, et le sel des eaux choisies dans la bouteille. Le pain, les plats préparés et les repas pris dehors en apportent souvent beaucoup. La salière repart pleine chaque nuit, à minuit.</p>
   </section>`;
 }
 
@@ -1488,9 +1559,11 @@ function feuilleAliment(code) {
         <label class="champ">Ma portion<span class="champ-unite"><input type="text" inputmode="decimal" data-entree="portion" placeholder="50" autocomplete="off"><span>g</span></span></label>
         <div class="portions">${[10, 20, 30, 50, 100, 150, 250].map((g) => `<button type="button" data-action="portion:${g}">${g} g</button>`).join('')}</div>
         <p class="resultat" data-resultat>= <b>…</b> g de sel<span data-part></span></p>
+        ${store.limiteSelG(etat) === null ? '' : `<button class="bouton large" style="margin-top:12px" data-action="manger-aliment:${a.code}" data-manger disabled>Je l’ai mangé</button>`}
+        ${ui.erreur ? `<p class="erreur" style="margin-top:10px">${ech(ui.erreur)}</p>` : ''}
       </section>
       <p class="discret">Dans la table ${ech(VERSION_CIQUAL)} : « ${ech(a.nomCiqual)} ». C’est une teneur moyenne : l’étiquette de votre produit fait foi.</p>
-      ${store.limiteSelG(etat) === null ? '' : '<p class="discret">Le pourcentage compare la portion à la limite de sel écrite sur votre fiche. Il ne dit pas ce que vous avez déjà mangé dans la journée.</p>'}
+      ${store.limiteSelG(etat) === null ? '' : '<p class="discret">Le pourcentage compare la portion à la limite de sel écrite sur votre fiche. « Je l’ai mangé » l’ajoute à la salière du jour.</p>'}
     </div>`;
 }
 
@@ -1517,10 +1590,10 @@ function vueAlimentation() {
     </section>`).join('');
 
   return `<div class="tete-page"><h1 class="titre-page">Alimentation</h1>${boutonAide('Alimentation')}</div>
-    <p class="sous-titre">Ma limite de sel, et ce que chaque aliment en représente.</p>
+    <p class="sous-titre">Ma salière du jour, et le sel de chaque aliment.</p>
     ${bandeauExemple()}
 
-    ${carteLimiteSel()}
+    ${carteSaliere()}
 
     ${carteSel()}
 
@@ -1548,8 +1621,9 @@ function vueAlimentation() {
           <label class="champ">Ma portion<span class="champ-unite"><input type="text" inputmode="decimal" data-entree="portion" placeholder="150" autocomplete="off"><span>g</span></span></label>
         </div>
         <p class="resultat" data-resultat>= <b>…</b> g de sel dans la portion<span data-part></span></p>
+        ${store.limiteSelG(etat) === null ? '' : '<button class="bouton secondaire large" style="margin-top:10px" data-action="manger-etiquette" data-manger disabled>Je l’ai mangé</button>'}
       </div>
-      <p class="discret" style="margin-top:12px">${store.limiteSelG(etat) === null ? 'Ce calcul donne une quantité. Notez dans la fiche la limite de sel écrite par votre médecin : le carnet dira ce que cette quantité en représente.' : 'Le pourcentage compare cette quantité à la limite de sel écrite sur votre fiche. Il ne dit pas ce que vous avez déjà mangé dans la journée.'}</p>
+      <p class="discret" style="margin-top:12px">${store.limiteSelG(etat) === null ? 'Ce calcul donne une quantité. Notez dans la fiche la limite de sel écrite par votre médecin : le carnet dira ce que cette quantité en représente.' : 'Le pourcentage compare cette quantité à la limite de sel écrite sur votre fiche. « Je l’ai mangé » ajoute la portion à la salière du jour.'}</p>
     </section>
 
     <section class="carte">
@@ -1576,6 +1650,14 @@ function calculerEtiquette(bloc) {
   const limite = store.limiteSelG(etat);
   const part = store.partDeLaLimite(g, limite);
   bloc.querySelector('[data-part]').textContent = part === null ? '' : `, soit ${part} % de la limite écrite (${limite.toLocaleString('fr-FR')} g par jour)`;
+  const manger = bloc.querySelector('[data-manger]');
+  if (manger) manger.disabled = !(g > 0);
+  return g;
+}
+
+/** Version 40 : après « Je l'ai mangé », on remonte voir la salière. */
+function montrerSaliere() {
+  requestAnimationFrame(() => document.querySelector('.carte-saliere')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 }
 
 // ---------- Feuilles de saisie ----------
@@ -1994,14 +2076,20 @@ const ETAPES_VISITE = [
     texte: 'Ici, trois boissons notées aujourd’hui. Touchez-en une pour la retirer si elle a été notée par erreur : le carnet demande d’abord confirmation.' },
 
   { chapitre: 'Alimentation', vue: 'aujourdhui', cible: '.tuiles-accueil [data-action="nav:alimentation"]', titre: 'Le bouton Alimentation',
-    texte: 'Sur l’accueil, ce bouton ouvre l’écran du sel dans les aliments. Il rappelle votre limite de sel par jour.' },
-  { chapitre: 'Alimentation', vue: 'alimentation', cible: () => document.querySelector('.page [data-action="ouvrir:consigne:sel_limite"]')?.closest('.carte'), titre: 'Ma limite de sel',
-    texte: 'La quantité de sel par jour écrite par votre médecin.' },
+    texte: 'Sur l’accueil, ce bouton ouvre l’écran du sel. Il rappelle votre limite de sel par jour et, dessous, le sel déjà noté aujourd’hui.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: 'svg.saliere', titre: 'La salière du jour',
+    texte: 'Elle est pleine de la limite de sel écrite par votre médecin, et se vide de ce que vous notez : les aliments, et le sel de l’eau choisie dans la bouteille. Elle repart pleine chaque nuit, à minuit.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: '.carte-saliere .chiffres', titre: 'Ce qu’il reste',
+    texte: 'Le sel qui reste, ce qui est noté aujourd’hui, et votre limite. Le carnet compte seulement ce que vous notez : le pain, les plats préparés et les repas pris dehors en apportent souvent beaucoup.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: '.journal-sel', titre: 'Les aliments notés',
+    texte: 'Ici, deux aliments notés aujourd’hui. Touchez-en un pour le retirer s’il a été noté par erreur : le carnet demande d’abord confirmation.' },
+  { chapitre: 'Alimentation', vue: 'alimentation', cible: '.sel-autre', titre: 'Un produit absent de la liste',
+    texte: 'Pour un plat préparé ou un produit de marque : recopiez le sel écrit sur l’étiquette pour votre portion, et touchez « Je l’ai mangé ».' },
   { chapitre: 'Alimentation', vue: 'alimentation', cible: '.recherche', titre: 'Chercher un aliment',
     texte: 'Écrivez le nom d’un aliment, ou ouvrez une famille juste en dessous. Chaque aliment montre le sel qu’il contient pour 100 grammes.' },
   { chapitre: 'Alimentation', vue: 'alimentation', feuille: () => ({ type: 'aliment', arg: premierAliment() }), cible: '.feuille .calcul', titre: 'Le sel de ma portion',
     preparer: () => { const b = document.querySelector('.feuille [data-calcul]'); const champ = b?.querySelector('[data-entree="portion"]'); if (champ) { champ.value = '50'; calculerEtiquette(b); } },
-    texte: 'Toucher un aliment ouvre ce calcul. Écrivez votre portion ou touchez un poids : le carnet donne le sel qu’elle contient. Les chiffres viennent de la table Ciqual de l’Anses ; l’étiquette de votre produit fait foi.' },
+    texte: 'Toucher un aliment ouvre ce calcul. Écrivez votre portion ou touchez un poids : le carnet donne le sel qu’elle contient. « Je l’ai mangé » l’ajoute à la salière. Les chiffres viennent de la table Ciqual de l’Anses ; l’étiquette de votre produit fait foi.' },
   { chapitre: 'Alimentation', vue: 'alimentation', cible: () => carteDe('Le sel dans les eaux'), titre: 'Le sel dans les eaux',
     texte: 'Les eaux en bouteille, de la plus salée à la moins salée, pour un litre et pour un verre.' },
   { chapitre: 'Alimentation', vue: 'alimentation', cible: '.bandeau.priorite', titre: 'Les repères',
@@ -2307,7 +2395,7 @@ function rendre({ garderSaisie = false } = {}) {
 }
 
 function aller(vue) {
-  ui.vue = vue; ui.feuille = null; ui.erreur = ''; ui.erreurLimite = ''; ui.erreurBoisson = ''; ui.erreurMedecin = ''; ui.erreurDocument = ''; ui.messageFiche = '';
+  ui.vue = vue; ui.feuille = null; ui.erreur = ''; ui.erreurLimite = ''; ui.erreurBoisson = ''; ui.erreurSel = ''; ui.erreurMedecin = ''; ui.erreurDocument = ''; ui.messageFiche = '';
   // Une fenêtre était ouverte : son étape dans l'historique devient celle du nouvel écran (rien à retirer).
   const etapeFeuille = feuilleDansHistorique;
   feuilleDansHistorique = false;
@@ -2435,6 +2523,22 @@ document.addEventListener('click', (evenement) => {
     // Version 30 : un doigt qui glisse ne retire plus une boisson sans le dire.
     if (confirm(`${cible.getAttribute('aria-label') ?? 'Retirer cette boisson'} ?`)) tenter(() => store.retirerBoisson(etat, jour, a), { fermer: false });
   }
+  else if (action === 'manger-aliment') {
+    const al = ALIMENTS.get(String(a));
+    const bloc = cible.closest('[data-calcul]');
+    const g = calculerEtiquette(bloc);
+    const portionG = bloc.querySelector('[data-entree="portion"]').value.replace(',', '.');
+    if (al && tenter(() => store.noterSel(etat, jour, { nom: al.nom, g, portionG, code: al.code }, maintenant()))) montrerSaliere();
+  }
+  else if (action === 'manger-etiquette') {
+    const bloc = cible.closest('[data-calcul]');
+    const g = calculerEtiquette(bloc);
+    const portionG = bloc.querySelector('[data-entree="portion"]').value.replace(',', '.');
+    if (tenter(() => store.noterSel(etat, jour, { nom: 'Produit (étiquette)', g, portionG }, maintenant()), { fermer: false })) montrerSaliere();
+  }
+  else if (action === 'retirer-sel') {
+    if (confirm(`${cible.getAttribute('aria-label') ?? 'Retirer cet aliment'} ?`)) tenter(() => store.retirerSel(etat, jour, a), { fermer: false });
+  }
   else if (action === 'portion') {
     const bloc = cible.closest('[data-calcul]');
     bloc.querySelector('[data-entree="portion"]').value = a;
@@ -2561,6 +2665,10 @@ document.addEventListener('submit', (evenement) => {
     // Erreur affichée dans la carte de la bouteille, pas à côté du poids.
     try { if (!enregistrer(store.boire(etat, aujourdhui(), s.ml, maintenant(), eauPourBoire()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurBoisson = ''; } catch (e) { ui.erreurBoisson = e.message; }
     rendre({ garderSaisie: Boolean(ui.erreurBoisson) });
+  }
+  else if (type === 'sel-note') {
+    try { if (!enregistrer(store.noterSel(etat, aujourdhui(), { nom: s.nom || 'Produit (étiquette)', g: s.g }, maintenant()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurSel = ''; } catch (e) { ui.erreurSel = e.message; }
+    rendre({ garderSaisie: Boolean(ui.erreurSel) });
   }
   else if (type === 'document') {
     const f = ui.feuille?.fichier;
