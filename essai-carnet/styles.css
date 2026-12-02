@@ -741,6 +741,15 @@ a.bouton { text-decoration: none; }
 /* Version 34 : les gestes de chaque navigateur Android. */
 .bloc-installation h4 { font-size: 0.98rem; margin: 14px 0 4px; }
 .bloc-installation .lien-a-copier { margin-top: 8px; }
+/* Version 53 : les gestes iPhone, chacun avec le dessin du bouton à toucher. */
+.gestes-iphone { list-style: none; counter-reset: geste; margin: 8px 0 12px; padding: 0; display: grid; gap: 12px; }
+.gestes-iphone li { counter-increment: geste; display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; line-height: 1.45; }
+.gestes-iphone li > span:last-child::before { content: counter(geste) ". "; font-weight: 700; }
+.gestes-iphone .discret { display: block; margin-top: 4px; }
+.geste-icone { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--primaire-clair); color: #0a7aff; }
+.si-bloque { background: var(--fond-doux, #f6f1ea); border-radius: 14px; padding: 12px 14px; margin: 6px 0 10px; }
+.si-bloque p + p { margin-top: 8px; }
+.adresse-a-taper { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.01em; overflow-wrap: anywhere; user-select: all; }
 /* Version 35 : la copie d'essai se reconnaît au premier coup d'œil. */
 .bandeau.zone-essai { background: #efe6ff; color: #3d2a6b; }
 .bandeau.zone-essai a { color: inherit; font-weight: 700; }

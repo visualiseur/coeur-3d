@@ -149,24 +149,30 @@ function blocAndroid({ bouton, surAndroid }) {
   </div>`;
 }
 
-// Version 51 : un iPhone a ouvert la page sans pouvoir l'installer (2 décembre). Un lien touché dans WhatsApp,
-// Messenger ou une appli de mails s'ouvre souvent dans une fenêtre Safari intégrée à l'appli : même apparence, même
-// identité que Safari, mais son menu Partager n'a pas « Sur l'écran d'accueil ». La page ne peut pas la reconnaître :
-// on explique donc d'abord comment passer dans le vrai Safari. Sur iOS 26, Partager est dans le menu « ••• ».
+// Version 51 : un iPhone a ouvert la page sans pouvoir l'installer (2 décembre). Un lien touché dans une appli peut
+// s'ouvrir dans une fenêtre intégrée à l'appli, dont le menu Partager n'a pas « Sur l'écran d'accueil ».
+// Version 53 : la testeuse iPhone, peu à l'aise avec le téléphone, n'a toujours pas réussi : trop de texte, des
+// liens à copier, et des blocs Android et Facebook en dessous. Sur iPhone, la page ne montre plus que ce bloc :
+// trois gestes, chacun avec le dessin du bouton à toucher, et une adresse courte à taper si rien ne marche.
+// Apple ne permet à aucune page de s'installer elle-même : ces gestes sont le seul chemin, hors App Store.
+const geste = (icone, texte) => `<li><span class="geste-icone" aria-hidden="true">${ic(icone, 26)}</span><span>${texte}</span></li>`;
+
 function blocIphone() {
+  const adresse = adresseCarnet().replace(/^https:\/\//, '').replace(/\/$/, '');
   return `<div class="bloc-installation" data-cas="iphone">
-    <h3>iPhone et iPad</h3>
-    <p><b>Le carnet s’installe seulement depuis l’appli Safari elle-même.</b> Si vous avez touché le lien dans WhatsApp, Messenger, Facebook ou vos mails, la page s’ouvre souvent dans une fenêtre de cette appli : elle ressemble à Safari, mais on ne peut pas y installer le carnet.</p>
-    ${etapes([
-      'Passez dans Safari : touchez la petite <b>boussole</b> (l’icône de Safari) en bas à droite, ou les <b>trois points</b> (•••) puis <b>« Ouvrir dans Safari »</b> ou « Ouvrir dans le navigateur ». Sinon : copiez le lien ci-dessous, ouvrez Safari, et collez-le dans la barre d’adresse.',
-      'Dans Safari, touchez le bouton <b>Partager</b> : un carré avec une flèche vers le haut. Sur les iPhone récents, il est dans le menu des <b>trois points</b> (•••), en bas à droite.',
-      'Faites défiler et touchez <b>« Sur l’écran d’accueil »</b> (parfois après « Plus »).',
-      'Touchez <b>« Ajouter »</b>, en haut à droite.',
-    ])}
-    <textarea class="lien-a-copier" readonly rows="2" aria-label="Lien du carnet">${ech(adresseCarnet())}</textarea>
-    <div class="rangee"><button class="bouton secondaire" type="button" data-action="copier-adresse-carnet">Copier le lien</button></div>
-    <p class="discret">Vous ne voyez pas « Sur l’écran d’accueil » ? C’est que la page n’est pas ouverte dans Safari : reprenez l’étape 1. Avec Chrome sur iPhone, cela marche aussi : bouton Partager, puis « Ajouter à l’écran d’accueil ».</p>
-    <p class="discret">Apple ne permet pas de bouton « Installer » : il faut passer par ce menu. Une fois ajouté, ouvrez toujours le carnet par son icône : sinon Safari peut effacer le carnet après quelques jours sans l’ouvrir.</p>
+    <h3>Sur iPhone : 3 gestes</h3>
+    <ol class="gestes-iphone">
+      ${geste('partager', 'Touchez le bouton <b>Partager</b> : un carré avec une flèche vers le haut, en bas de l’écran. <span class="discret">Vous ne le voyez pas ? Touchez d’abord les trois points <b>•••</b> en bas à droite.</span>')}
+      ${geste('ajouterEcran', 'Faites glisser la liste vers le haut et touchez <b>« Sur l’écran d’accueil »</b>.')}
+      ${geste('coche', 'Touchez <b>« Ajouter »</b>. L’icône du carnet apparaît avec vos applis.')}
+    </ol>
+    <div class="si-bloque">
+      <p><b>« Sur l’écran d’accueil » n’apparaît pas ?</b> La page est ouverte dans une autre appli (WhatsApp, Messenger, Facebook, mails…). Cherchez la <b>boussole</b> ou <b>« Ouvrir dans Safari »</b> et touchez-la, puis recommencez.</p>
+      <p>Sinon, ouvrez l’appli <b>Safari</b> (la boussole bleue), touchez la barre en haut ou en bas, et tapez :</p>
+      <p class="adresse-a-taper">${ech(adresse)}</p>
+      <p class="discret">Le plus simple, si quelqu’un vous montre le code QR du carnet : visez-le avec l’appareil photo de l’iPhone et touchez le lien jaune ; la page s’ouvre directement dans Safari.</p>
+    </div>
+    <p class="discret">Une fois ajouté, ouvrez toujours le carnet par son icône : sinon Safari peut l’effacer après quelques jours sans l’ouvrir.</p>
   </div>`;
 }
 
@@ -187,13 +193,14 @@ export function explicationsInstallation({ tout = false } = {}) {
   if (cas === 'installe') blocs.push(`<div class="bloc-installation"><h3>${ic('coche', 20)} Le carnet est installé</h3><p>Vous l’avez ouvert par son icône : il n’y a rien d’autre à faire.</p></div>`);
   if (cas === 'integre') blocs.push(blocIntegre({ appli: navigateurIntegre(), iphone }));
   const android = blocAndroid({ bouton: cas === 'android' && peutProposer(), surAndroid: estAndroid() && cas !== 'integre' });
-  if (iphone) blocs.push(blocIphone(), ...(tout ? [android] : []));
+  // Version 53 : sur iPhone, rien d'autre que les gestes de l'iPhone (les blocs Android et Facebook embrouillaient).
+  if (iphone) blocs.push(blocIphone());
   else if (estAndroid()) blocs.push(android, ...(tout ? [blocIphone()] : []));
   else blocs.push(android, blocIphone());
-  if (tout && cas !== 'integre') blocs.push(blocIntegre({ appli: 'Facebook ou Messenger', iphone }));
+  if (tout && cas !== 'integre' && !iphone) blocs.push(blocIntegre({ appli: 'Facebook ou Messenger', iphone }));
   if (cas !== 'installe') blocs.push(blocApres);
   // Les guillemets français ne restent jamais seuls en bout de ligne.
-  return blocs.join('').replace(/« /g, '« ').replace(/ »/g, ' »');
+  return blocs.join('').replace(/ \?/g, ' ?').replace(/« /g, '« ').replace(/ »/g, ' »');
 }
 
 /** Copie l'adresse du carnet ; renvoie vrai si c'est fait. */
