@@ -1,7 +1,7 @@
 // Petits outils d'affichage communs au carnet et à la page soignant.
 
 // À changer avec VERSION dans sw.js à chaque mise en ligne : c'est ce qui dit quelle version on a sous les yeux.
-export const VERSION_APPLI = 41;
+export const VERSION_APPLI = 42;
 
 // Version 35 : deux copies du carnet à la même adresse de base, donc avec la même mémoire du téléphone :
 // …/carnet/ (stable, pour les testeurs et le vrai carnet) et …/essai-carnet/ (zone d'essai, chaque changement y passe
@@ -41,6 +41,8 @@ export function blocAvis() {
 export const ech = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const TRACES = {
+  demarches: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.500 12.500l2.200 2.200 4.800-4.800"/>',
+  personne: '<circle cx="12" cy="8" r="3.600"/><path d="M5 20c.800-3.800 3.600-5.800 7-5.800s6.200 2 7 5.800"/>',
   aide: '<circle cx="12" cy="12" r="9"/><path d="M9.600 9.400a2.500 2.500 0 0 1 4.800.900c0 1.700-2.400 2.200-2.400 3.700M12 17.200h.010"/>',
   avis: '<path d="M5 4.500h14a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-7l-4.500 3.500V17H5a2 2 0 0 1-2-2V6.500a2 2 0 0 1 2-2Z"/>',
   coeur: '<path d="M12 20.5s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.9a4.3 4.3 0 0 1 7.5 2.6c0 5.400-7.500 10-7.500 10Z"/>',
