@@ -9,6 +9,7 @@ import * as coffre from './documents.js';
 import { GROUPES, POUR_LE_GOUT, SOURCES, CHAMPS_DE_LA_FICHE, RELU_LE } from './alimentation.js';
 import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
+import { DEPARTEMENTS, ANNUAIRE_LU_LE } from './annuaire-demarches.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
 import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, blocAvis, carteAvisAccueil } from './affichage.js';
 import { situation, navigateurIntegre, estIphone, estInstalle, explicationsInstallation, peutProposer, proposer, quandInstallationChange, copierAdresseCarnet, TEXTE_COPIE_IMPOSSIBLE, AVERTISSEMENT } from './installation.js';
@@ -27,7 +28,8 @@ const VUES = [
 // « soignant » : dans le carnet, les fiches reçues des soignants. Le soignant, lui, remplit soignant.html (versions 13 et 14).
 // « remplir » : la fiche de sortie recopiée en une fois (version 17).
 // « documents » : le coffre à documents (version 21).
-const ROUTES = [...VUES.map((v) => v.id), 'fiche', 'soignant', 'remplir', 'documents'];
+// « demarches » : le suivi des démarches et les contacts du département (version 42).
+const ROUTES = [...VUES.map((v) => v.id), 'fiche', 'soignant', 'remplir', 'documents', 'demarches'];
 
 // ---------- État ----------
 
@@ -415,6 +417,13 @@ function vueAujourdhui() {
       <span class="corps"><b>Mes documents</b><br><span class="discret">${nbDocs ? `${nbDocs} document${nbDocs > 1 ? 's' : ''} rangé${nbDocs > 1 ? 's' : ''} sur ce téléphone` : 'Ordonnances, prises de sang, comptes rendus'}</span></span>
       <span class="chevron">${ic('chevron', 18)}</span>
     </button>`;
+  const enCoursDemarches = store.demarchesRangees(etat).enCours.length;
+  const atteintes = store.demarchesASurveiller(etat, aujourdhui()).filter((d) => d.passee).length;
+  const lienDemarches = `<button class="carte lien-carte" data-action="nav:demarches">
+      <span class="pastille primaire">${ic('demarches')}</span>
+      <span class="corps"><b>Mes démarches</b><br><span class="discret">${enCoursDemarches ? `${enCoursDemarches} en cours${atteintes ? ` · ${atteintes} date${atteintes > 1 ? 's' : ''} à surveiller atteinte${atteintes > 1 ? 's' : ''}` : ''}` : 'Suivi de mes dossiers, contacts de mon département'}</span></span>
+      <span class="chevron">${ic('chevron', 18)}</span>
+    </button>`;
   const lienTabac = etat.tabac?.actif ? '' : `<button class="carte lien-carte discrete" data-action="tabac-activer">
       <span class="pastille ambre">${ic('tabac')}</span>
       <span class="corps"><b>Suivre mon tabac</b><br><span class="discret">Pour qui fume : un compteur par jour, sur l’accueil</span></span>
@@ -441,7 +450,7 @@ function vueAujourdhui() {
           ${carnetSansRien() ? '<button class="bouton secondaire" data-action="exemple">Voir un exemple</button>' : ''}
         </div>
       </section>
-      ${lienDocuments}${lienSoignant}${carteAvisAccueil()}
+      ${lienDocuments}${lienDemarches}${lienSoignant}${carteAvisAccueil()}
       ${mention()}`;
   }
 
@@ -511,7 +520,7 @@ function vueAujourdhui() {
         </span><span class="chevron">${ic('chevron', 18)}</span></button></li>`).join('')}</ul>
     </section>` : '';
 
-  return `${bandeau}${carteInstallation()}${carteBrouillon()}${carteProtection()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienSoignant}${lienTabac}${carteAvisAccueil()}${mention()}`;
+  return `${bandeau}${carteInstallation()}${carteBrouillon()}${carteProtection()}${bandeauReception()}${bandeauExemple()}${tuilesAccueil()}${cartePoids}${carteMeds}${carteRdv}${carteTabac()}${carteRevoir}${lienFiche}${lienDocuments}${lienDemarches}${lienSoignant}${lienTabac}${carteAvisAccueil()}${mention()}`;
 }
 
 // ---------- Tabac : suivi quotidien (version 21) ----------
@@ -1086,6 +1095,149 @@ function vueSeances() {
 
 const enTaille = (o) => (o >= 1024 * 1024 ? `${(o / 1024 / 1024).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo` : `${Math.max(1, Math.round(o / 1024))} ko`);
 const estPdf = (d) => d.type === 'application/pdf';
+
+// ---------- Écran : Mes démarches (version 42) ----------
+
+const couleurEtat = (d) => (d.etat === 'accordee' ? 'vert' : d.etat === 'refusee' ? 'neutre' : d.etat === 'a_faire' ? 'ambre' : 'bleu');
+const telLien = (numero) => `<a class="tel" href="tel:${ech(numero.replace(/[^\d+]/g, ''))}">${ech(numero)}</a>`;
+
+function ligneDemarche(d, aujourdhui) {
+  const details = [d.organisme, d.envoyeLe ? `envoyée le ${dateCourte(d.envoyeLe)}` : '', d.numero].filter(Boolean).map(ech).join(' · ');
+  const surveiller = d.surveillerLe && store.demarcheEnCours(d)
+    ? `<br><span class="meta${d.surveillerLe <= aujourdhui ? ' a-surveiller' : ''}">${d.surveillerLe <= aujourdhui ? 'Date à surveiller atteinte' : 'À surveiller'} : ${ech(dateCourte(d.surveillerLe))}</span>` : '';
+  return `<li><button class="ligne" data-action="ouvrir:demarche:${d.id}"><span class="corps">
+      <span class="valeur">${ech(d.quoi)}</span><br>
+      <span class="etiquette ${couleurEtat(d)}">${ech(store.libelleEtatDemarche(d.etat))}</span>
+      ${details ? `<br><span class="meta">${details}</span>` : ''}${surveiller}
+    </span><span class="chevron">${ic('chevron', 18)}</span></button></li>`;
+}
+
+function carteContactsOfficiels() {
+  const dep = DEPARTEMENTS.find((d) => d.code === etat.departement) ?? null;
+  const options = DEPARTEMENTS.map((d) => `<option value="${d.code}" ${d.code === etat.departement ? 'selected' : ''}>${d.code} · ${ech(d.nom)}</option>`).join('');
+  const recherche = (quoi) => `https://lannuaire.service-public.gouv.fr/recherche?${new URLSearchParams({ whoWhat: quoi, where: dep?.nom ?? '' })}`;
+  const lien = (href, texte) => `<a class="lien-externe" href="${ech(href)}" target="_blank" rel="noopener">${ech(texte)}</a>`;
+  const m = dep?.mdph;
+  const blocs = !dep ? '<p class="discret" style="margin-top:10px">Choisissez votre département : le carnet affiche les contacts de votre MDPH, de votre Assurance Maladie et de votre caisse de retraite.</p>' : `
+    <div class="organisme">
+      <b>MDPH</b> <span class="discret">(handicap : AAH, carte mobilité inclusion, RQTH…)</span>
+      ${m ? `<div>${ech(m.nom.replace(/^Maison départementale des personnes handicapées \(MDPH\) - /, 'MDPH de '))}</div>
+        ${m.telephone ? `<div>Téléphone : ${telLien(m.telephone)}</div>` : ''}
+        ${m.adresse ? `<div class="discret">${ech(m.adresse)}</div>` : ''}
+        <div class="liens">${m.page ? lien(m.page, 'Fiche officielle (horaires, contact)') : ''}${m.site ? lien(m.site, 'Site de la MDPH') : ''}</div>
+        <div class="meta">Fiche de l’annuaire officiel mise à jour le ${ech(m.maj)}</div>`
+      : `<div class="liens">${lien(recherche('MDPH'), 'Chercher la MDPH dans l’annuaire officiel')}</div>`}
+    </div>
+    <div class="organisme">
+      <b>Assurance Maladie</b> <span class="discret">(arrêt de travail, accident du travail, ALD, invalidité…)</span>
+      <div>Téléphone : ${telLien('36 46')}</div>
+      <div class="liens">${dep.ameli ? lien(dep.ameli, `Adresses et contacts, ${dep.nom}`) : `${lien('https://www.ameli.fr/assure/adresses-et-contacts', 'Adresses et contacts (ameli.fr)')}${lien(recherche('CPAM'), 'Les accueils du département')}`}</div>
+      ${dep.ameli ? '' : '<div class="meta">Ce département a plusieurs caisses : la page ameli demande votre code postal.</div>'}
+    </div>
+    <div class="organisme">
+      <b>Assurance retraite (Carsat)</b> <span class="discret">(retraite, et service social de la Carsat)</span>
+      <div>Téléphone : ${telLien('39 60')}</div>
+      <div class="liens">${lien('https://www.lassuranceretraite.fr', 'lassuranceretraite.fr')}</div>
+    </div>
+    <div class="organisme">
+      <b>Un autre organisme</b> <span class="discret">(CAF, France Travail, CCAS de la mairie…)</span>
+      <div class="liens">${lien(recherche(''), `L’annuaire officiel, ${dep.nom}`)}</div>
+    </div>`;
+  return `<section class="carte carte-contacts">
+    <div class="carte-tete"><span class="pastille primaire">${ic('telephone')}</span><h2>Les contacts de mon département</h2></div>
+    <label class="champ">Mon département
+      <select data-choix-departement aria-label="Mon département"><option value="" ${dep ? '' : 'selected'}>Choisir…</option>${options}</select>
+    </label>
+    ${blocs}
+    <p class="meta" style="margin-top:10px">Numéros : service gratuit + prix d’un appel. MDPH : Annuaire de l’administration, Service-Public.gouv.fr / DILA, licence ouverte 2.0, lu le ${ech(dateCourte(ANNUAIRE_LU_LE))}. Les coordonnées peuvent changer : la fiche officielle fait foi.</p>
+  </section>`;
+}
+
+function carteMesContacts() {
+  const contacts = etat.contactsDemarches ?? [];
+  const liste = contacts.length ? `<ul class="liste">${contacts.map((c) => `<li class="contact-perso">
+      <div class="corps"><span class="valeur">${ech(c.nom)}</span>${c.role ? `<br><span class="meta">${ech(c.role)}</span>` : ''}${c.telephone ? `<br>${telLien(c.telephone)}` : ''}${c.notes ? `<br><span class="meta">${ech(c.notes)}</span>` : ''}</div>
+      <button class="bouton-rond" data-action="retirer-contact:${c.id}" aria-label="Retirer ${ech(c.nom)}">${ic('croix', 16)}</button>
+    </li>`).join('')}</ul>` : '<p class="vide">Aucun contact noté pour l’instant.</p>';
+  return `<section class="carte">
+    <div class="carte-tete"><span class="pastille primaire">${ic('personne')}</span><h2>Mes contacts à moi</h2></div>
+    <p class="discret">Votre assistante sociale, votre conseiller, la personne qui suit votre dossier.</p>
+    ${liste}
+    <details class="sel-autre" ${ui.erreurContact ? 'open' : ''}>
+      <summary>Ajouter un contact</summary>
+      <form data-form="contact-demarche" style="margin-top:10px">
+        <label class="champ">Nom<input type="text" name="nom" placeholder="Mme Dupont" autocomplete="off" required></label>
+        <div class="deux">
+          <label class="champ">Rôle<input type="text" name="role" placeholder="Assistante sociale" autocomplete="off"></label>
+          <label class="champ">Téléphone<input type="tel" name="telephone" autocomplete="off"></label>
+        </div>
+        <button class="bouton secondaire large" type="submit">Ajouter</button>
+      </form>
+      ${ui.erreurContact ? `<p class="erreur" style="margin-top:10px">${ech(ui.erreurContact)}</p>` : ''}
+    </details>
+  </section>`;
+}
+
+function vueDemarches() {
+  const jour = aujourdhui();
+  const aSurveiller = store.demarchesASurveiller(etat, jour);
+  const { enCours, terminees } = store.demarchesRangees(etat);
+  const autres = enCours.filter((d) => !d.surveillerLe); // celles qui ont une date sont déjà dans « À surveiller »
+  const surveiller = aSurveiller.length ? `<section class="carte carte-surveiller">
+      <div class="carte-tete"><span class="pastille ambre">${ic('calendrier')}</span><h2>À surveiller</h2><span class="compte">${aSurveiller.length}</span></div>
+      <ul class="liste">${aSurveiller.map((d) => ligneDemarche(d, jour)).join('')}</ul>
+      <p class="discret">Une date de relance ou de réponse attendue, notée par vous. Le carnet n’envoie aucune alerte.</p>
+    </section>` : '';
+  const liste = (titre, demarches, icone) => `<section class="carte">
+      <div class="carte-tete"><span class="pastille primaire">${ic(icone)}</span><h2>${titre}</h2><span class="compte">${demarches.length}</span></div>
+      <ul class="liste">${demarches.map((d) => ligneDemarche(d, jour)).join('')}</ul>
+    </section>`;
+  return `<div class="tete-page"><h1 class="titre-page">Mes démarches</h1>${boutonAide('Démarches')}</div>
+    <p class="sous-titre">Le suivi de mes dossiers, et les contacts utiles de mon département.</p>
+    ${bandeauExemple()}
+    <button class="bouton large" data-action="ouvrir:demarche:">${ic('plus', 18)} Noter une démarche</button>
+    ${surveiller}
+    ${autres.length ? liste(aSurveiller.length ? 'Les autres, en cours' : 'En cours', autres, 'demarches') : enCours.length ? '' : '<section class="carte"><p class="vide">Aucune démarche notée. Touchez « Noter une démarche » : une demande à la MDPH, un arrêt de travail à envoyer, un recours…</p></section>'}
+    ${terminees.length ? `<details class="carte replie"><summary><b>Terminées</b> <span class="compte">${terminees.length}</span></summary><ul class="liste">${terminees.map((d) => ligneDemarche(d, jour)).join('')}</ul></details>` : ''}
+    ${carteContactsOfficiels()}
+    ${carteMesContacts()}
+    <section class="carte">
+      <div class="carte-tete"><span class="pastille ambre">${ic('alerte')}</span><h2>Bon à savoir</h2></div>
+      <ul class="liste-simple">
+        <li><b>Le carnet range ce que vous notez.</b> Il ne dit pas à quoi vous avez droit : chaque situation est différente.</li>
+        <li><b>Une assistante sociale peut vous aider</b> à savoir quelles démarches faire et à remplir les dossiers : à l’hôpital, à l’Assurance Maladie, à la Carsat ou à la mairie (CCAS).</li>
+        <li><b>Gardez une copie</b> de chaque dossier envoyé et de chaque réponse : photographiez-les et rangez-les dans « Mes documents ».</li>
+      </ul>
+    </section>
+    ${mention()}`;
+}
+
+function feuilleDemarche(id) {
+  const d = id ? store.demarcheParId(etat, id) : null;
+  const sf = ui.feuille?.saisie ?? {};
+  const v = (champ) => sf[champ] ?? d?.[champ] ?? '';
+  const docs = store.documentsRanges(etat);
+  return `<div class="feuille-tete"><h2>${d ? 'Ma démarche' : 'Noter une démarche'}</h2><button class="bouton-rond" data-action="fermer" aria-label="Fermer">${ic('croix', 18)}</button></div>
+    <form data-form="demarche" data-id="${ech(d?.id ?? '')}">
+      <label class="champ">La démarche<input type="text" name="quoi" value="${ech(v('quoi'))}" placeholder="Demande de carte mobilité inclusion" autocomplete="off" required></label>
+      <label class="champ">Auprès de<input type="text" name="organisme" value="${ech(v('organisme'))}" list="liste-organismes" placeholder="MDPH" autocomplete="off"></label>
+      <datalist id="liste-organismes">${store.ORGANISMES.map((o) => `<option value="${ech(o)}">`).join('')}</datalist>
+      <label class="champ">Où elle en est
+        <select name="etat">${store.ETATS_DEMARCHE.map((e) => `<option value="${e.id}" ${(v('etat') || 'a_faire') === e.id ? 'selected' : ''}>${e.libelle}</option>`).join('')}</select>
+      </label>
+      <div class="deux">
+        <label class="champ">Envoyée le<input type="date" name="envoyeLe" value="${ech(v('envoyeLe'))}" max="${aujourdhui()}"></label>
+        <label class="champ">À surveiller le<small>relance, réponse attendue</small><input type="date" name="surveillerLe" value="${ech(v('surveillerLe'))}"></label>
+      </div>
+      <label class="champ">N° de dossier<input type="text" name="numero" value="${ech(v('numero'))}" autocomplete="off"></label>
+      ${docs.length ? `<label class="champ">Document lié<select name="documentId"><option value="">Aucun</option>${docs.map((x) => `<option value="${x.id}" ${v('documentId') === x.id ? 'selected' : ''}>${ech(x.titre)}</option>`).join('')}</select></label>` : ''}
+      <label class="champ">Notes<textarea name="notes" placeholder="Pièces envoyées, personne jointe, réponse…">${ech(v('notes'))}</textarea></label>
+      ${ui.erreur ? `<p class="erreur">${ech(ui.erreur)}</p>` : ''}
+      <button class="bouton large" type="submit">Enregistrer</button>
+    </form>
+    ${d?.documentId && store.documentsRanges(etat).some((x) => x.id === d.documentId) ? `<button class="bouton neutre large" style="margin-top:10px" data-action="ouvrir:document:${d.documentId}">Voir le document lié</button>` : ''}
+    ${d ? `<button class="lien-discret" style="margin-top:14px" data-action="retirer-demarche:${d.id}">Retirer cette démarche</button>` : ''}`;
+}
 
 function vueDocuments() {
   const docs = store.documentsRanges(etat);
@@ -1907,6 +2059,7 @@ function feuille() {
     : type === 'mon-eau' ? feuilleMonEau()
     : type === 'seance' ? feuilleSeance(arg)
     : type === 'document' ? feuilleDocument(arg)
+    : type === 'demarche' ? feuilleDemarche(arg)
     : type === 'ajout-document' ? feuilleAjoutDocument()
     : type === 'modif-document' ? (() => { const d = etat.documents.find((x) => x.id === arg); return d ? formulaireDocument(d, 'Renommer, classer', 'modif-document', d.id) : ''; })()
     : feuilleReglages();
@@ -2189,6 +2342,17 @@ const ETAPES_VISITE = [
   { chapitre: 'Documents', vue: 'documents', cible: () => carteDe('Bon à savoir'), titre: 'Bon à savoir',
     texte: 'Comment ranger un document reçu par mail, et pourquoi garder les originaux : si le téléphone est perdu, les documents partent avec lui, sauf sauvegarde.' },
 
+  { chapitre: 'Démarches', vue: 'aujourdhui', cible: '[data-action="nav:demarches"]', titre: 'Ouvrir mes démarches',
+    texte: 'Sur l’accueil, ce bouton ouvre le suivi de vos démarches : une demande à la MDPH, un arrêt de travail à envoyer, un recours. Il dit combien sont en cours.' },
+  { chapitre: 'Démarches', vue: 'demarches', cible: '[data-action="ouvrir:demarche:"]', titre: 'Noter une démarche',
+    texte: 'Ce que vous avez entamé, auprès de qui, où elle en est, son numéro de dossier, et une date à surveiller : une relance, une réponse attendue.' },
+  { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-surveiller', titre: 'À surveiller',
+    texte: 'Les démarches en cours qui ont une date à surveiller, la plus proche d’abord. Touchez-en une pour la mettre à jour. Le carnet n’envoie aucune alerte.' },
+  { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-contacts', titre: 'Les contacts de mon département',
+    texte: 'Choisissez votre département : votre MDPH (téléphone, adresse, fiche officielle), l’Assurance Maladie, la caisse de retraite, et l’annuaire officiel pour les autres organismes.' },
+  { chapitre: 'Démarches', vue: 'demarches', cible: () => carteDe('Mes contacts à moi'), titre: 'Mes contacts à moi',
+    texte: 'Votre assistante sociale, votre conseiller : notez-les ici, avec leur téléphone, pour les appeler d’une touche.' },
+
   { chapitre: 'Espace soignant', vue: 'aujourdhui', cible: '[data-action="nav:soignant"]', titre: 'Ouvrir l’espace soignant',
     texte: 'Sur l’accueil, tout en bas, ce bouton ouvre l’espace soignant.' },
   { chapitre: 'Espace soignant', vue: 'soignant', cible: () => carteDe('Fiches reçues'), titre: 'Les fiches reçues',
@@ -2392,7 +2556,7 @@ function rendre({ garderSaisie = false } = {}) {
   const memeFeuille = ui.feuille && ui.feuille === rendre.derniereFeuille;
   rendre.derniereFeuille = ui.feuille;
   ui.jourAffiche = aujourdhui();
-  const contenu = ui.vue === 'fiche' ? vueFiche() : ui.vue === 'poids' ? vuePoids() : ui.vue === 'medicaments' ? vueMedicaments() : ui.vue === 'alimentation' ? vueAlimentation() : ui.vue === 'liquides' ? vueLiquides() : ui.vue === 'seances' ? vueSeances() : ui.vue === 'soignant' ? vueSoignant() : ui.vue === 'remplir' ? vueRemplir() : ui.vue === 'documents' ? vueDocuments() : vueAujourdhui();
+  const contenu = ui.vue === 'fiche' ? vueFiche() : ui.vue === 'poids' ? vuePoids() : ui.vue === 'medicaments' ? vueMedicaments() : ui.vue === 'alimentation' ? vueAlimentation() : ui.vue === 'liquides' ? vueLiquides() : ui.vue === 'seances' ? vueSeances() : ui.vue === 'soignant' ? vueSoignant() : ui.vue === 'remplir' ? vueRemplir() : ui.vue === 'documents' ? vueDocuments() : ui.vue === 'demarches' ? vueDemarches() : vueAujourdhui();
   document.getElementById('app').innerHTML = `
     <header class="barre">
       ${ui.vue === 'aujourdhui'
@@ -2422,7 +2586,7 @@ function rendre({ garderSaisie = false } = {}) {
 }
 
 function aller(vue) {
-  ui.vue = vue; ui.feuille = null; ui.erreur = ''; ui.erreurLimite = ''; ui.erreurBoisson = ''; ui.erreurSel = ''; ui.erreurMedecin = ''; ui.erreurDocument = ''; ui.messageFiche = '';
+  ui.vue = vue; ui.feuille = null; ui.erreur = ''; ui.erreurLimite = ''; ui.erreurBoisson = ''; ui.erreurSel = ''; ui.erreurContact = ''; ui.erreurMedecin = ''; ui.erreurDocument = ''; ui.messageFiche = '';
   // Une fenêtre était ouverte : son étape dans l'historique devient celle du nouvel écran (rien à retirer).
   const etapeFeuille = feuilleDansHistorique;
   feuilleDansHistorique = false;
@@ -2563,6 +2727,8 @@ document.addEventListener('click', (evenement) => {
     const portionG = bloc.querySelector('[data-entree="portion"]').value.replace(',', '.');
     if (tenter(() => store.noterSel(etat, jour, { nom: 'Produit (étiquette)', g, portionG }, maintenant()), { fermer: false })) montrerSaliere();
   }
+  else if (action === 'retirer-demarche') { if (confirm('Retirer cette démarche du carnet ?')) tenter(() => store.retirerDemarche(etat, a)); }
+  else if (action === 'retirer-contact') { if (confirm(`${cible.getAttribute('aria-label') ?? 'Retirer ce contact'} ?`)) tenter(() => store.retirerContactDemarche(etat, a), { fermer: false }); }
   else if (action === 'retirer-sel') {
     if (confirm(`${cible.getAttribute('aria-label') ?? 'Retirer cet aliment'} ?`)) tenter(() => store.retirerSel(etat, jour, a), { fermer: false });
   }
@@ -2693,6 +2859,11 @@ document.addEventListener('submit', (evenement) => {
     try { if (!enregistrer(store.boire(etat, aujourdhui(), s.ml, maintenant(), eauPourBoire()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurBoisson = ''; } catch (e) { ui.erreurBoisson = e.message; }
     rendre({ garderSaisie: Boolean(ui.erreurBoisson) });
   }
+  else if (type === 'demarche') tenter(() => (id ? store.modifierDemarche(etat, id, s, maintenant()) : store.ajouterDemarche(etat, s, maintenant())));
+  else if (type === 'contact-demarche') {
+    try { if (!enregistrer(store.ajouterContactDemarche(etat, s, maintenant()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurContact = ''; } catch (e) { ui.erreurContact = e.message; }
+    rendre({ garderSaisie: Boolean(ui.erreurContact) });
+  }
   else if (type === 'sel-note') {
     try { if (!enregistrer(store.noterSel(etat, aujourdhui(), { nom: s.nom || 'Produit (étiquette)', g: s.g }, maintenant()))) throw new Error(ECHEC_ENREGISTREMENT); ui.erreurSel = ''; } catch (e) { ui.erreurSel = e.message; }
     rendre({ garderSaisie: Boolean(ui.erreurSel) });
@@ -2793,6 +2964,7 @@ document.addEventListener('change', async (evenement) => {
     sauverBrouillon(Object.fromEntries(new FormData(fiche)));
     return;
   }
+  if (evenement.target.matches('[data-choix-departement]')) { tenter(() => store.choisirDepartement(etat, evenement.target.value), { fermer: false }); return; }
   if (evenement.target.matches('[data-choix-eau]')) { tenter(() => store.choisirEau(etat, evenement.target.value), { fermer: false }); return; }
   if (evenement.target.id === 'fichier-photo') {
     const fichier = evenement.target.files[0];

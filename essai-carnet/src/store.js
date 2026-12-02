@@ -12,7 +12,7 @@ export const SCHEMA = 1;
 export const FORMAT = 'carnet-coeur';
 
 export function etatVide() {
-  return { schema: SCHEMA, exemple: false, consignes: {}, medicaments: [], prises: {}, poids: [], rendezVous: [], suivi: {}, boissons: {}, reception: null, fichesRecues: [], mesEaux: [], eauChoisie: '', seances: [], medecins: [], tabac: { actif: false, jours: {} }, documents: [], selNote: {} };
+  return { schema: SCHEMA, exemple: false, consignes: {}, medicaments: [], prises: {}, poids: [], rendezVous: [], suivi: {}, boissons: {}, reception: null, fichesRecues: [], mesEaux: [], eauChoisie: '', seances: [], medecins: [], tabac: { actif: false, jours: {} }, documents: [], selNote: {}, demarches: [], contactsDemarches: [], departement: '' };
 }
 
 const texte = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -497,6 +497,85 @@ export function retirerSeance(etat, id) {
   return { ...etat, seances: (etat.seances ?? []).filter((s) => s.id !== id) };
 }
 
+// ---------- Mes démarches (version 42) ----------
+// Un carnet de suivi des dossiers administratifs : la personne note ce qu'elle a entamé, le carnet range et trie.
+// Il ne dit jamais à quoi la personne a droit.
+
+export const ETATS_DEMARCHE = [
+  { id: 'a_faire', libelle: 'À faire', enCours: true },
+  { id: 'envoyee', libelle: 'Envoyée', enCours: true },
+  { id: 'attente', libelle: 'En attente de réponse', enCours: true },
+  { id: 'recours', libelle: 'Recours en cours', enCours: true },
+  { id: 'accordee', libelle: 'Accordée', enCours: false },
+  { id: 'refusee', libelle: 'Refusée', enCours: false },
+];
+const ETAT_DEMARCHE = new Map(ETATS_DEMARCHE.map((e) => [e.id, e]));
+export const libelleEtatDemarche = (id) => ETAT_DEMARCHE.get(id)?.libelle ?? id;
+export const demarcheEnCours = (d) => ETAT_DEMARCHE.get(d.etat)?.enCours ?? true;
+
+/** Les organismes proposés à la saisie (on peut en écrire un autre). */
+export const ORGANISMES = ['MDPH', 'Assurance Maladie (CPAM)', 'Assurance retraite (Carsat)', 'CAF', 'France Travail', 'Employeur', 'Mutuelle', 'Mairie, CCAS', 'Assistante sociale'];
+
+function lireDemarche(saisie) {
+  const quoi = texte(saisie?.quoi).slice(0, 120);
+  if (!quoi) throw new Error('Écrivez la démarche (exemple : Demande de carte mobilité inclusion).');
+  const etat = ETAT_DEMARCHE.has(saisie?.etat) ? saisie.etat : 'a_faire';
+  return {
+    quoi, etat,
+    organisme: texte(saisie?.organisme).slice(0, 80),
+    envoyeLe: dateOuVide(saisie?.envoyeLe),
+    numero: texte(saisie?.numero).slice(0, 60),
+    surveillerLe: dateOuVide(saisie?.surveillerLe),
+    notes: texte(saisie?.notes).slice(0, 1500),
+    documentId: texte(saisie?.documentId).slice(0, 80),
+  };
+}
+
+export function ajouterDemarche(etat, saisie, maintenant) {
+  const d = { id: nouvelId('demarche', maintenant), ...lireDemarche(saisie), saisiLe: maintenant };
+  return { ...etat, demarches: [...(etat.demarches ?? []), d] };
+}
+
+export function modifierDemarche(etat, id, saisie, maintenant) {
+  if (!(etat.demarches ?? []).some((d) => d.id === id)) throw new Error('Cette démarche n’existe plus.');
+  return { ...etat, demarches: etat.demarches.map((d) => (d.id === id ? { id, ...lireDemarche(saisie), saisiLe: d.saisiLe, modifieLe: maintenant } : d)) };
+}
+
+export const retirerDemarche = (etat, id) => ({ ...etat, demarches: (etat.demarches ?? []).filter((d) => d.id !== id) });
+export const demarcheParId = (etat, id) => (etat.demarches ?? []).find((d) => d.id === id) ?? null;
+
+/** Les démarches en cours qui ont une date à surveiller, la plus proche d'abord ; « passee » si la date est atteinte. */
+export function demarchesASurveiller(etat, aujourdhui) {
+  return (etat.demarches ?? []).filter((d) => demarcheEnCours(d) && d.surveillerLe)
+    .sort((a, b) => a.surveillerLe.localeCompare(b.surveillerLe))
+    .map((d) => ({ ...d, passee: d.surveillerLe <= aujourdhui }));
+}
+
+/** Toutes les démarches : en cours d'abord (date à surveiller, puis envoi, puis saisie), terminées ensuite. */
+export function demarchesRangees(etat) {
+  const cle = (d) => d.surveillerLe || d.envoyeLe || d.saisiLe;
+  const tri = (a, b) => cle(a).localeCompare(cle(b));
+  const toutes = etat.demarches ?? [];
+  return { enCours: toutes.filter(demarcheEnCours).sort(tri), terminees: toutes.filter((d) => !demarcheEnCours(d)).sort((a, b) => tri(b, a)) };
+}
+
+/** Le département choisi pour les contacts : « 01 » à « 95 », « 2A », « 2B », « 971 » à « 976 ». '' pour aucun. */
+export function choisirDepartement(etat, code) {
+  const c = texte(code).toUpperCase();
+  if (c && !/^(0[1-9]|[1-8]\d|9[0-5]|2A|2B|97[1-6])$/.test(c)) throw new Error('Département inconnu.');
+  return { ...etat, departement: c };
+}
+
+/** Un contact noté par la personne : son assistante sociale, son conseiller… */
+export function ajouterContactDemarche(etat, { nom, role, telephone, notes }, maintenant) {
+  const n = texte(nom).slice(0, 80);
+  if (!n) throw new Error('Donnez au moins un nom (exemple : Mme Dupont, assistante sociale).');
+  const c = { id: nouvelId('contact', maintenant), nom: n, role: texte(role).slice(0, 80), telephone: texte(telephone).slice(0, 40), notes: texte(notes).slice(0, 500), saisiLe: maintenant };
+  return { ...etat, contactsDemarches: [...(etat.contactsDemarches ?? []), c] };
+}
+
+export const retirerContactDemarche = (etat, id) => ({ ...etat, contactsDemarches: (etat.contactsDemarches ?? []).filter((c) => c.id !== id) });
+
 // ---------- Coffre à documents (version 21) ----------
 // Ici, la fiche de chaque document (nom, catégorie, date du document) ; le fichier lui-même est rangé à part sur
 // l'appareil (documents.js). Le carnet ne lit pas le contenu : c'est la personne qui nomme et classe.
@@ -761,6 +840,25 @@ export function valider(donnees) {
     }
   }
 
+  // Absents des carnets enregistrés avant la version 42 : vides dans ce cas.
+  if (donnees.demarches !== undefined) {
+    if (!Array.isArray(donnees.demarches)) throw new Error('Démarches illisibles.');
+    etat.demarches = donnees.demarches.map((d) => {
+      if (!estObjet(d) || !texte(d.id)) throw new Error('Une démarche est illisible.');
+      const lue = { id: d.id, ...lireDemarche(d), saisiLe: texte(d.saisiLe) };
+      if (texte(d.modifieLe)) lue.modifieLe = texte(d.modifieLe);
+      return lue;
+    });
+  }
+  if (donnees.contactsDemarches !== undefined) {
+    if (!Array.isArray(donnees.contactsDemarches)) throw new Error('Contacts illisibles.');
+    etat.contactsDemarches = donnees.contactsDemarches.map((c) => {
+      if (!estObjet(c) || !texte(c.id) || !texte(c.nom)) throw new Error('Un contact est illisible.');
+      return { id: c.id, nom: texte(c.nom).slice(0, 80), role: texte(c.role).slice(0, 80), telephone: texte(c.telephone).slice(0, 40), notes: texte(c.notes).slice(0, 500), saisiLe: texte(c.saisiLe) };
+    });
+  }
+  if (donnees.departement !== undefined) etat = choisirDepartement(etat, donnees.departement);
+
   // Absent des carnets enregistrés avant la version 40 : vide dans ce cas.
   if (donnees.selNote !== undefined) {
     if (!estObjet(donnees.selNote)) throw new Error('Salière illisible.');
@@ -892,6 +990,11 @@ export function etatExemple(aujourdhui) {
   // Version 40 : deux aliments notés dans la salière (teneurs Ciqual : baguette 1,25 g, camembert 1,45 g pour 100 g).
   e = noterSel(e, aujourdhui, { nom: 'Pain blanc, baguette', g: 1, portionG: 80, code: '7001' }, quand);
   e = noterSel(e, aujourdhui, { nom: 'Camembert', g: 0.435, portionG: 30, code: '12001' }, quand);
+  // Version 42 : deux démarches et un contact, inventés.
+  e = ajouterDemarche(e, { quoi: 'Demande de carte mobilité inclusion (exemple)', organisme: 'MDPH', etat: 'attente', envoyeLe: ajouterJours(aujourdhui, -40), numero: 'Dossier n° 000000 (exemple)', surveillerLe: ajouterJours(aujourdhui, 5), notes: 'Exemple : dossier déposé avec le certificat médical.' }, quand);
+  e = ajouterDemarche(e, { quoi: 'Envoyer l’arrêt de travail (exemple)', organisme: 'Assurance Maladie (CPAM)', etat: 'a_faire', surveillerLe: ajouterJours(aujourdhui, 1) }, quand);
+  e = ajouterContactDemarche(e, { nom: 'Assistante sociale (exemple)', role: 'Service social', telephone: '00 00 00 00 00' }, quand);
+  e = choisirDepartement(e, '69');
   e = noterSeance(e, { date: ajouterJours(aujourdhui, -3), fait: true, type: 'Marche', duree: '30' }, quand);
   e = noterSeance(e, { date: ajouterJours(aujourdhui, -1), fait: false, raison: 'Fatigue' }, quand);
   e = ajouterMedecin(e, { nom: 'Dr Essai 1', fonction: 'cardiologue' }, quand);
@@ -958,6 +1061,9 @@ export function retirerExemple(etat) {
       prises,
       boissons,
       selNote,
+      demarches: (etat.demarches ?? []).filter((d) => !deLExemple(d.saisiLe)),
+      contactsDemarches: (etat.contactsDemarches ?? []).filter((c) => !deLExemple(c.saisiLe)),
+      departement: etat.exemple ? '' : etat.departement,
       medicaments: etat.medicaments.filter((m) => !retire.has(m.id)),
       poids: etat.poids.filter((p) => !deLExemple(p.saisiLe)),
       rendezVous: etat.rendezVous.filter((r) => !rdvExemple(r)),
@@ -980,6 +1086,7 @@ export function ajoutsSurExemple(etat) {
     [reste.rendezVous.length, 'rendez-vous', 'rendez-vous'], [(reste.seances ?? []).length, 'séance', 'séances'],
     [(reste.medecins ?? []).length, 'médecin', 'médecins'], [(reste.documents ?? []).length, 'document', 'documents'],
     [(reste.fichesRecues ?? []).length, 'fiche reçue', 'fiches reçues'], [(reste.mesEaux ?? []).length, 'eau recopiée', 'eaux recopiées'],
+    [(reste.demarches ?? []).length, 'démarche', 'démarches'], [(reste.contactsDemarches ?? []).length, 'contact', 'contacts'],
     [nbBoissons, 'boisson', 'boissons'], [nbSel, 'aliment noté', 'aliments notés'], [nbPrises, 'prise cochée', 'prises cochées'], [nbTabac, 'jour de tabac', 'jours de tabac'],
   ];
   return mots.filter(([n]) => n > 0).map(([n, un, plusieurs]) => `${n} ${n > 1 ? plusieurs : un}`);
