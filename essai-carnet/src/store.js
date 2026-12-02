@@ -567,7 +567,7 @@ export function choisirDepartement(etat, code) {
 }
 
 /** Les situations choisies dans « Pistes selon ma situation » (version 43) : elles n'affichent que des fiches. */
-export const SITUATIONS_DEMARCHES = ['at', 'ald', 'invalidite', 'mdph'];
+export const SITUATIONS_DEMARCHES = ['arret', 'at', 'ald', 'invalidite', 'mdph', 'chomage', 'retraite'];
 export function basculerSituation(etat, id) {
   if (!SITUATIONS_DEMARCHES.includes(id)) throw new Error('Situation inconnue.');
   const avant = etat.situations ?? [];
