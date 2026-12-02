@@ -149,15 +149,23 @@ function blocAndroid({ bouton, surAndroid }) {
   </div>`;
 }
 
+// Version 51 : un iPhone a ouvert la page sans pouvoir l'installer (2 décembre). Un lien touché dans WhatsApp,
+// Messenger ou une appli de mails s'ouvre souvent dans une fenêtre Safari intégrée à l'appli : même apparence, même
+// identité que Safari, mais son menu Partager n'a pas « Sur l'écran d'accueil ». La page ne peut pas la reconnaître :
+// on explique donc d'abord comment passer dans le vrai Safari. Sur iOS 26, Partager est dans le menu « ••• ».
 function blocIphone() {
   return `<div class="bloc-installation" data-cas="iphone">
     <h3>iPhone et iPad</h3>
+    <p><b>Le carnet s’installe seulement depuis l’appli Safari elle-même.</b> Si vous avez touché le lien dans WhatsApp, Messenger, Facebook ou vos mails, la page s’ouvre souvent dans une fenêtre de cette appli : elle ressemble à Safari, mais on ne peut pas y installer le carnet.</p>
     ${etapes([
-      'Ouvrez le lien du carnet dans <b>Safari</b>.',
-      'Touchez le bouton <b>Partager</b> : un carré avec une flèche vers le haut, en bas de l’écran (en haut sur iPad).',
-      'Faites défiler et touchez <b>« Sur l’écran d’accueil »</b>.',
+      'Passez dans Safari : touchez la petite <b>boussole</b> (l’icône de Safari) en bas à droite, ou les <b>trois points</b> (•••) puis <b>« Ouvrir dans Safari »</b> ou « Ouvrir dans le navigateur ». Sinon : copiez le lien ci-dessous, ouvrez Safari, et collez-le dans la barre d’adresse.',
+      'Dans Safari, touchez le bouton <b>Partager</b> : un carré avec une flèche vers le haut. Sur les iPhone récents, il est dans le menu des <b>trois points</b> (•••), en bas à droite.',
+      'Faites défiler et touchez <b>« Sur l’écran d’accueil »</b> (parfois après « Plus »).',
       'Touchez <b>« Ajouter »</b>, en haut à droite.',
     ])}
+    <textarea class="lien-a-copier" readonly rows="2" aria-label="Lien du carnet">${ech(adresseCarnet())}</textarea>
+    <div class="rangee"><button class="bouton secondaire" type="button" data-action="copier-adresse-carnet">Copier le lien</button></div>
+    <p class="discret">Vous ne voyez pas « Sur l’écran d’accueil » ? C’est que la page n’est pas ouverte dans Safari : reprenez l’étape 1. Avec Chrome sur iPhone, cela marche aussi : bouton Partager, puis « Ajouter à l’écran d’accueil ».</p>
     <p class="discret">Apple ne permet pas de bouton « Installer » : il faut passer par ce menu. Une fois ajouté, ouvrez toujours le carnet par son icône : sinon Safari peut effacer le carnet après quelques jours sans l’ouvrir.</p>
   </div>`;
 }

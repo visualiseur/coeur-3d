@@ -12,6 +12,8 @@ const QUESTIONS = [
     r: 'Sur un Samsung, le navigateur est souvent Samsung Internet : son menu, ce sont trois traits (≡), en bas à droite, puis « Ajouter la page à » et « Écran d’accueil ». Sinon, la page d’installation a un bouton « Ouvrir dans Chrome ».' },
   { theme: 'Installer', q: 'J’ai touché le lien dans Facebook ou Messenger et rien ne s’installe.',
     r: 'Le lien s’est ouvert dans le navigateur de Facebook, où l’on ne peut pas installer d’appli. Touchez les trois points, puis « Ouvrir dans Chrome » (ou « Ouvrir dans Safari » sur iPhone), ou copiez le lien et collez-le dans Chrome ou Safari.' },
+  { theme: 'Installer', q: 'Sur iPhone, je ne trouve pas « Sur l’écran d’accueil ».',
+    r: 'La page n’est sans doute pas ouverte dans l’appli Safari elle-même : un lien touché dans WhatsApp, Messenger ou les mails s’ouvre souvent dans une fenêtre de cette appli, où l’on ne peut pas installer. Touchez la petite boussole en bas à droite, ou les trois points puis « Ouvrir dans Safari ». Sinon, copiez le lien et collez-le dans Safari. Dans Safari : bouton Partager (sur les iPhone récents, dans le menu des trois points en bas à droite), puis « Sur l’écran d’accueil » et « Ajouter ».' },
   { theme: 'Installer', q: 'Faut-il internet ?',
     r: 'Pour la première ouverture, oui. Ensuite, le carnet fonctionne sans connexion. Il se met à jour tout seul quand le téléphone est connecté.' },
 
