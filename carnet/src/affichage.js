@@ -1,7 +1,7 @@
 // Petits outils d'affichage communs au carnet et à la page soignant.
 
 // À changer avec VERSION dans sw.js à chaque mise en ligne : c'est ce qui dit quelle version on a sous les yeux.
-export const VERSION_APPLI = 52;
+export const VERSION_APPLI = 53;
 
 // Version 35 : deux copies du carnet à la même adresse de base, donc avec la même mémoire du téléphone :
 // …/carnet/ (stable, pour les testeurs et le vrai carnet) et …/essai-carnet/ (zone d'essai, chaque changement y passe
@@ -70,6 +70,8 @@ export const TRACES = {
   tabac: '<rect x="2.500" y="13" width="15" height="4" rx="1"/><path d="M13.500 13v4M20.500 13v4M19 4.500c0 2-1.500 2-1.500 4s1.500 2 1.500 4"/>',
   dossier: '<path d="M3.500 7.500a2 2 0 0 1 2-2h4l2 2.500h7a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V7.500Z"/>',
   points: '<circle cx="5" cy="12" r="1.300" fill="currentColor"/><circle cx="12" cy="12" r="1.300" fill="currentColor"/><circle cx="19" cy="12" r="1.300" fill="currentColor"/>',
+  partager: '<path d="M8.500 9.500h-2a1.500 1.500 0 0 0-1.500 1.500v8a1.500 1.500 0 0 0 1.500 1.500h11a1.500 1.500 0 0 0 1.500-1.500v-8a1.500 1.500 0 0 0-1.500-1.500h-2M12 14.500V3.500M8.500 7 12 3.500 15.500 7"/>',
+  ajouterEcran: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.500v7M8.500 12h7"/>',
   alerte: '<path d="M12 4 2.500 20h19L12 4ZM12 10v4.500M12 17.300v.2"/>',
 };
 
