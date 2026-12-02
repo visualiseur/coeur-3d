@@ -752,7 +752,7 @@ const eauPourBoire = () => { const e = eauChoisie(); return e ? { code: String(e
 function enGrammesDeSel(g) {
   if (g === null) return '…';
   if (g > 0 && g < 0.01) return 'moins de 0,01 g';
-  return `${g.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} g`;
+  return `${g.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} g`;
 }
 
 /** Le menu « Ce que je bois » : une autre boisson (sel non compté), mes eaux, les eaux courantes, puis les marques de A à Z. */
@@ -908,7 +908,7 @@ function carteLimiteSel() {
 // ---------- La salière du jour (version 40) ----------
 
 /** « 3,7 g » : une décimale, pour les grands nombres et la tuile de l'accueil. */
-const enGrammesCourts = (g) => `${(Math.round(g * 10) / 10).toLocaleString('fr-FR')} g`;
+const enGrammesCourts = (g) => `${(Math.round(g * 10) / 10).toLocaleString('fr-FR')} g`;
 
 /**
  * La salière : pleine de la limite de sel écrite sur la fiche, elle se vide de ce qui a été noté.
@@ -1714,10 +1714,10 @@ const sansAccent = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toL
 function quantitePourUnGramme(sel) {
   const g = store.grammesPourUnGrammeDeSel(sel);
   if (g === null || g > 1000) return 'plus de 1 kg';
-  return g < 10 ? `${g.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} g` : `${Math.round(g)} g`;
+  return g < 10 ? `${g.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} g` : `${Math.round(g)} g`;
 }
 
-const selPour100 = (sel) => (sel < 0.1 ? 'moins de 0,1 g' : `${sel.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} g`);
+const selPour100 = (sel) => (sel < 0.1 ? 'moins de 0,1 g' : `${sel.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} g`);
 
 function carteSel() {
   const limite = store.limiteSelG(etat);

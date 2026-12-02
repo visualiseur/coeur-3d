@@ -259,6 +259,8 @@ h1, h2, h3, p { margin: 0; }
 .feuille-tete { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
 .feuille-tete h2 { font-size: 1.25rem; letter-spacing: -0.01em; flex: 1; }
 .feuille form, .feuille .bloc { display: grid; gap: 14px; }
+/* Version 47 : même espacement pour les formulaires posés dans une carte (salière, contact de démarche, remplir la fiche). */
+.sel-autre > form, .formulaire-soignant .carte > .bloc { display: grid; gap: 14px; }
 
 label.champ { display: grid; gap: 6px; font-size: 0.9rem; font-weight: 650; color: var(--encre-douce); }
 label.champ small { font-weight: 400; color: var(--encre-pale); }
