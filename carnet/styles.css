@@ -54,10 +54,9 @@ h1, h2, h3, p { margin: 0; }
   padding: calc(14px + env(safe-area-inset-top)) 16px 4px;
 }
 .marque { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: -0.01em; }
-.marque .logo {
-  width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
-  background: linear-gradient(145deg, #e9735a, var(--corail)); color: #fff;
-  box-shadow: 0 4px 10px rgba(217, 87, 61, 0.3);
+.marque .logo { /* version 36 : la même icône que l'appli installée, quelle que soit la palette */
+  width: 34px; height: 34px; display: block; border-radius: 8px; flex: none;
+  box-shadow: 0 3px 8px rgba(10, 77, 82, 0.25);
 }
 .barre-actions { display: flex; gap: 8px; }
 
@@ -609,7 +608,6 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
 :root[data-palette="soleil"] .bouton:not(.secondaire):not(.neutre):not(.danger) { background: linear-gradient(140deg, #d27a4a 0%, #bb4d3f 100%); }
 :root[data-palette="soleil"] .bouton-urgence { background: #dc2f43; color: #fff; box-shadow: 0 6px 14px rgba(220, 47, 67, 0.25); }
 :root[data-palette="soleil"] .urgence-numero:not([style]) { background: #dc2f43; }
-:root[data-palette] .marque .logo { background: linear-gradient(145deg, #ff8f93, var(--corail)); }
 
 .palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .palette {
@@ -629,6 +627,12 @@ a.bouton { text-decoration: none; display: inline-flex; align-items: center; jus
 .rdv-passes { margin-top: 10px; border-top: 1px solid var(--trait); padding-top: 8px; }
 .rdv-passes summary { cursor: pointer; color: var(--encre-douce); font-weight: 650; font-size: 0.92rem; padding: 6px 0; }
 .rdv-passes .valeur { color: var(--encre-douce); }
+/* Version 37 : la liste des pesées, repliée derrière un bouton. */
+.liste-pesees > summary { list-style: none; cursor: pointer; }
+.liste-pesees > summary::-webkit-details-marker { display: none; }
+.liste-pesees .fermer, .liste-pesees[open] .ouvrir { display: none; }
+.liste-pesees[open] .fermer { display: inline; }
+.liste-pesees[open] > .liste { margin-top: 10px; }
 /* « Si besoin » : une ligne d'explication sous le titre du moment. */
 .aide-moment { margin: -2px 0 6px; }
 /* Numéros de téléphone : lien dans un texte, bouton « Appeler » à côté d'une ligne de la fiche. */

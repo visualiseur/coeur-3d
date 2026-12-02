@@ -1,7 +1,7 @@
 // Petits outils d'affichage communs au carnet et à la page soignant.
 
 // À changer avec VERSION dans sw.js à chaque mise en ligne : c'est ce qui dit quelle version on a sous les yeux.
-export const VERSION_APPLI = 35;
+export const VERSION_APPLI = 38;
 
 // Version 35 : deux copies du carnet à la même adresse de base, donc avec la même mémoire du téléphone :
 // …/carnet/ (stable, pour les testeurs et le vrai carnet) et …/essai-carnet/ (zone d'essai, chaque changement y passe
@@ -11,8 +11,19 @@ export const COPIE_ESSAI = ESPACE !== '';
 export const ADRESSE_STABLE = 'https://visualiseur.github.io/coeur-3d/carnet/';
 
 // Version 35 : le questionnaire d'avis de l'appel à l'essai (Google Forms).
-// Tant qu'il est vide, le bouton « Donner mon avis » ne s'affiche nulle part.
-export const LIEN_AVIS = '';
+// Tant qu'il est vide, seul le groupe Facebook est proposé.
+export const LIEN_AVIS = 'https://docs.google.com/forms/d/e/1FAIpQLSdr2qDtKfw6W8Zqo58SULKakqa5csh2XpyNkqLUJEqNUeleDA/viewform';
+// Version 37 : le groupe Facebook des testeurs (privé, adhésion acceptée par l'administrateur).
+export const LIEN_GROUPE = 'https://www.facebook.com/groups/1701930438391575';
+
+/** Le bloc « Donner mon avis » (Réglages et questions fréquentes) : le groupe, et le questionnaire s'il existe. */
+export function blocAvis() {
+  return `<p class="discret">Ce qui est pratique, ce qui gêne, ce qui manque : votre avis aide à améliorer le carnet. Merci de ne pas y écrire d’informations sur votre santé.</p>
+    <a class="bouton large" style="margin-top:10px" href="${ech(LIEN_GROUPE)}" target="_blank" rel="noopener">Le groupe Facebook des testeurs</a>
+    <p class="discret" style="margin-top:6px">Groupe privé : il faut un compte Facebook, et votre demande pour le rejoindre est acceptée à la main.</p>
+    ${LIEN_AVIS ? `<a class="bouton secondaire large" style="margin-top:12px" href="${ech(LIEN_AVIS)}" target="_blank" rel="noopener">Le questionnaire</a>
+    <p class="discret" style="margin-top:6px">Sans compte et anonyme, 5 minutes environ. Aucune question sur votre santé.</p>` : ''}`;
+}
 
 export const ech = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
