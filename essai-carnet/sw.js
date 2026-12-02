@@ -2,7 +2,7 @@
 // Changer VERSION à chaque mise en ligne, sinon les appareils gardent l'ancienne version.
 // Version 35 : la copie d'essai (…/essai-carnet/) a ses propres caches, la copie stable (…/carnet/) les siens.
 const ESPACE = self.location.pathname.includes('/essai-carnet/') ? 'essai-' : '';
-const VERSION = `${ESPACE}carnet-coeur-37`;
+const VERSION = `${ESPACE}carnet-coeur-38`;
 const FICHIERS = [
   './', './index.html', './soignant.html', './installer.html', './faq.html', './styles.css', './icone.svg', './icone-192.png', './icone-512.png', './apple-touch-icon.png', './manifest.webmanifest',
   './src/app.js', './src/store.js', './src/modele.js', './src/courbe.js', './src/dates.js', './src/photos.js', './src/documents.js', './src/alimentation.js', './src/sel-aliments.js', './src/sel-eaux.js', './src/transmission.js', './src/qr.js', './src/affichage.js', './src/soignant.js', './src/installation.js', './src/page-installation.js', './src/page-faq.js',

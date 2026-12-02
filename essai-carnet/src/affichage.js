@@ -1,7 +1,7 @@
 // Petits outils d'affichage communs au carnet et à la page soignant.
 
 // À changer avec VERSION dans sw.js à chaque mise en ligne : c'est ce qui dit quelle version on a sous les yeux.
-export const VERSION_APPLI = 37;
+export const VERSION_APPLI = 38;
 
 // Version 35 : deux copies du carnet à la même adresse de base, donc avec la même mémoire du téléphone :
 // …/carnet/ (stable, pour les testeurs et le vrai carnet) et …/essai-carnet/ (zone d'essai, chaque changement y passe
@@ -12,7 +12,7 @@ export const ADRESSE_STABLE = 'https://visualiseur.github.io/coeur-3d/carnet/';
 
 // Version 35 : le questionnaire d'avis de l'appel à l'essai (Google Forms).
 // Tant qu'il est vide, seul le groupe Facebook est proposé.
-export const LIEN_AVIS = '';
+export const LIEN_AVIS = 'https://docs.google.com/forms/d/e/1FAIpQLSdr2qDtKfw6W8Zqo58SULKakqa5csh2XpyNkqLUJEqNUeleDA/viewform';
 // Version 37 : le groupe Facebook des testeurs (privé, adhésion acceptée par l'administrateur).
 export const LIEN_GROUPE = 'https://www.facebook.com/groups/1701930438391575';
 
