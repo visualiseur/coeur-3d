@@ -2249,7 +2249,7 @@ function rendre({ garderSaisie = false } = {}) {
   document.getElementById('app').innerHTML = `
     <header class="barre">
       ${ui.vue === 'aujourdhui'
-        ? `<div class="marque"><span class="logo">${ic('coeur', 20)}</span>Mon carnet cœur</div>`
+        ? `<div class="marque"><img class="logo" src="./icone.svg" alt="">Mon carnet cœur</div>`
         : `<button class="retour" data-action="retour" aria-label="Revenir à l’accueil">${ic('retour', 22)} Accueil</button>`}
       <div class="barre-actions">
         <button class="bouton-urgence" data-action="ouvrir:urgence">${ic('telephone', 17)} Urgence</button>

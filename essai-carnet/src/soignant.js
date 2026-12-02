@@ -94,7 +94,7 @@ function rendre() {
   const s = ui.saisie;
   document.getElementById('app').innerHTML = `
     <header class="barre">
-      <div class="marque"><span class="logo">${ic('coeur', 20)}</span>Espace soignant</div>
+      <div class="marque"><img class="logo" src="./icone.svg" alt="">Espace soignant</div>
     </header>
     <main class="page page-soignant">
       <h1 class="titre-page">Consignes pour le carnet d’un patient</h1>

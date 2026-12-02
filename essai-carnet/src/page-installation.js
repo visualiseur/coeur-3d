@@ -7,7 +7,7 @@ import { situation, explicationsInstallation, proposer, quandInstallationChange,
 function rendre() {
   const installe = situation() === 'installe';
   document.getElementById('app').innerHTML = `
-    <header class="barre"><div class="marque"><span class="logo">${ic('coeur', 20)}</span>Mon carnet cœur</div></header>
+    <header class="barre"><div class="marque"><img class="logo" src="./icone.svg" alt="">Mon carnet cœur</div></header>
     <main class="page">
       <h1 class="titre-page">Installer le carnet</h1>
       <p class="sous-titre">Un carnet de suivi sur téléphone, pour le retour à la maison après une hospitalisation ou une rééducation cardiaque : votre poids et sa courbe, vos médicaments à cocher, ce que vous buvez, le sel des aliments, vos séances, vos rendez-vous et votre fiche de sortie.</p>
