@@ -282,5 +282,51 @@ export const FICHES = [
   },
 ];
 
+// ---------- Les formulaires officiels (version 45) ----------
+// Lien vers la page Service-Public du formulaire, plutôt que vers le PDF : la page reste à jour quand le Cerfa change.
+// « qui » : qui remplit le formulaire, d'après la page officielle.
+export const FORMULAIRES = [
+  { id: 'cerfa-15692', situation: 'mdph', qui: 'vous', cerfa: 'Cerfa n° 15692*01',
+    titre: 'Demande à la MDPH (AAH, PCH, CMI, RQTH…)',
+    note: 'Un seul formulaire pour plusieurs demandes. À joindre : le certificat médical rempli par le médecin et les justificatifs listés sur la page.',
+    url: `${SP}R19993`, verifie: '13 juillet 2026' },
+  { id: 'cerfa-11174', situation: 'invalidite', qui: 'vous', cerfa: 'Cerfa n° 11174*05 (S4150)',
+    titre: 'Demande de pension d’invalidité',
+    note: 'À envoyer à la CPAM, avec les justificatifs listés dans la notice.',
+    url: `${SP}R1261`, verifie: '10 février 2022' },
+  { id: 'cerfa-14463', situation: 'at', qui: 'employeur', cerfa: 'Cerfa n° 14463*03 (S6200)',
+    titre: 'Déclaration d’accident du travail',
+    note: 'Normalement remplie par l’employeur. S’il ne déclare pas l’accident, la personne peut le faire elle-même dans les 2 ans.',
+    url: `${SP}R14587`, verifie: '17 avril 2026' },
+  { id: 'retraite-attestation-handicap', situation: 'retraite', qui: 'vous', cerfa: 'Formulaire de l’Assurance retraite',
+    titre: 'Attestation de départ anticipé (handicap)',
+    note: 'À partir de 55 ans. À transmettre à la Carsat, depuis l’espace personnel du site lassuranceretraite.fr.',
+    url: `${SP}R73805`, verifie: '30 septembre 2025' },
+  { id: 'retraite-anticipee-handicap', situation: 'retraite', qui: 'vous', cerfa: 'Formulaire de l’Assurance retraite',
+    titre: 'Demande de retraite anticipée (handicap)',
+    note: 'Une seule demande pour la retraite de base de plusieurs régimes.',
+    url: `${SP}R17517`, verifie: '4 mars 2022' },
+  { id: 'retraite-incapacite', situation: 'retraite', qui: 'vous', cerfa: 'Formulaire de l’Assurance retraite',
+    titre: 'Demande de retraite pour incapacité permanente d’origine professionnelle',
+    note: 'Pour un accident du travail ou une maladie professionnelle (hors accident de trajet), à partir de 60 ans, avec un taux d’incapacité d’au moins 10 %.',
+    url: `${SP}R24448`, verifie: '25 août 2025' },
+  { id: 'retraite-personnelle', situation: 'retraite', qui: 'vous', cerfa: 'Formulaire de l’Assurance retraite',
+    titre: 'Demande de retraite (sur papier)',
+    note: 'La demande peut aussi se faire en ligne sur Info Retraite ; sur papier, l’envoyer à la caisse de la dernière activité.',
+    url: `${SP}R1388`, verifie: '25 août 2025' },
+  { id: 'cerfa-15695', situation: 'mdph', qui: 'medecin', cerfa: 'Cerfa n° 15695',
+    titre: 'Certificat médical pour la MDPH',
+    note: 'Rempli par le médecin, à joindre à la demande à la MDPH. Il est proposé sur la même page que la demande.',
+    url: `${SP}R19993`, verifie: '13 juillet 2026' },
+  { id: 'cerfa-11626', situation: 'ald', qui: 'medecin', cerfa: 'Cerfa n° 11626*07 (S3501)',
+    titre: 'Protocole de soins (ALD)',
+    note: 'Remis par le médecin traitant. Il contient une notice pour le patient. À présenter aux médecins consultés.',
+    url: `${SP}R15682`, verifie: '4 avril 2022' },
+  { id: 'cerfa-10170', situation: 'arret', qui: 'medecin', cerfa: 'Cerfa n° 10170*08',
+    titre: 'Avis d’arrêt de travail',
+    note: 'Rempli par le médecin. Sur papier, seul le formulaire sécurisé remis par le médecin est accepté : la page montre un spécimen.',
+    url: `${SP}R1458`, verifie: '28 avril 2026' },
+];
+
 export const ficheParId = (id) => FICHES.find((f) => f.id === id) ?? null;
 export const fichesDeSituation = (situation) => FICHES.filter((f) => f.situation === situation || (f.aussi ?? []).includes(situation));

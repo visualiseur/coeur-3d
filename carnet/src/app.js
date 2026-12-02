@@ -10,7 +10,7 @@ import { GROUPES, POUR_LE_GOUT, SOURCES, CHAMPS_DE_LA_FICHE, RELU_LE } from './a
 import { FAMILLES_SEL, VERSION_CIQUAL } from './sel-aliments.js';
 import { EAUX, VERSION_CIQUAL_EAUX } from './sel-eaux.js';
 import { DEPARTEMENTS, ANNUAIRE_LU_LE } from './annuaire-demarches.js';
-import { SITUATIONS, FICHES_LUES_LE, ficheParId, fichesDeSituation } from './fiches-demarches.js';
+import { SITUATIONS, FICHES_LUES_LE, FORMULAIRES, ficheParId, fichesDeSituation } from './fiches-demarches.js';
 import { deballerTout, contientDesConsignes } from './transmission.js';
 import { VERSION_APPLI, ech, ic, ESPACE, COPIE_ESSAI, ADRESSE_STABLE, blocAvis, carteAvisAccueil } from './affichage.js';
 import { situation, navigateurIntegre, estIphone, estInstalle, explicationsInstallation, peutProposer, proposer, quandInstallationChange, copierAdresseCarnet, TEXTE_COPIE_IMPOSSIBLE, AVERTISSEMENT } from './installation.js';
@@ -1201,6 +1201,7 @@ function vueDemarches() {
     ${autres.length ? liste(aSurveiller.length ? 'Les autres, en cours' : 'En cours', autres, 'demarches') : enCours.length ? '' : '<section class="carte"><p class="vide">Aucune démarche notée. Touchez « Noter une démarche » : une demande à la MDPH, un arrêt de travail à envoyer, un recours…</p></section>'}
     ${terminees.length ? `<details class="carte replie"><summary><b>Terminées</b> <span class="compte">${terminees.length}</span></summary><ul class="liste">${terminees.map((d) => ligneDemarche(d, jour)).join('')}</ul></details>` : ''}
     ${cartePistes()}
+    ${carteFormulaires()}
     ${carteContactsOfficiels()}
     ${carteMesContacts()}
     <section class="carte">
@@ -1230,6 +1231,29 @@ function cartePistes() {
       <div class="puces-situation">${SITUATIONS.map((s) => `<button class="puce-situation${choisies.includes(s.id) ? ' choisie' : ''}" data-action="situation:${s.id}" aria-pressed="${choisies.includes(s.id)}"><b>${ech(s.titre)}</b><small>${ech(s.detail)}</small></button>`).join('')}</div>
       ${blocs}
     </section>`;
+}
+
+// Version 45 : les formulaires officiels, vers la page Service-Public de chacun (toujours la dernière version).
+function carteFormulaires() {
+  const titreSituation = (id) => SITUATIONS.find((s) => s.id === id)?.titre ?? '';
+  const ligne = (f) => `<li class="formulaire"><a class="ligne" href="${ech(f.url)}" target="_blank" rel="noopener"><span class="corps">
+      <span class="valeur">${ech(f.titre)}</span><br>
+      <span class="meta">${ech(f.cerfa)} · ${ech(titreSituation(f.situation))}</span><br>
+      <span class="discret">${ech(f.note)}</span>
+    </span><span class="chevron">${ic('chevron', 18)}</span></a></li>`;
+  const aRemplir = FORMULAIRES.filter((f) => f.qui === 'vous');
+  const autres = FORMULAIRES.filter((f) => f.qui !== 'vous');
+  return `<details class="carte replie carte-formulaires">
+      <summary><span class="pastille bleu">${ic('fiche')}</span><b>Les formulaires officiels</b> <span class="compte">${FORMULAIRES.length}</span></summary>
+      <p class="discret">Chaque lien ouvre la page officielle du formulaire sur Service-Public.gouv.fr, toujours dans sa dernière version : on peut le remplir, le télécharger ou l’imprimer. Un formulaire rempli peut ensuite être rangé dans « Mes documents ».</p>
+      <h3 class="titre-situation">À remplir par vous</h3>
+      <ul class="liste">${aRemplir.map(ligne).join('')}</ul>
+      <h3 class="titre-situation">Remplis par le médecin ou l’employeur</h3>
+      <p class="discret">Pour savoir à quoi ils ressemblent et ce qu’ils contiennent.</p>
+      <ul class="liste">${autres.map(ligne).join('')}</ul>
+      <p class="source-fiche">Pages lues sur Service-Public.gouv.fr (DILA) le ${dateCourte(FICHES_LUES_LE)} ; la date de vérification de chaque page est indiquée sur celle-ci.</p>
+      <button class="bouton neutre large" data-action="nav:documents">${ic('dossier', 18)} Ouvrir Mes documents</button>
+    </details>`;
 }
 
 function feuilleFicheDemarche(id) {
@@ -2390,6 +2414,8 @@ const ETAPES_VISITE = [
     texte: 'Les démarches en cours qui ont une date à surveiller, la plus proche d’abord. Touchez-en une pour la mettre à jour. Le carnet n’envoie aucune alerte.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-pistes', titre: 'Pistes selon ma situation',
     texte: 'Arrêt maladie, accident du travail, ALD, invalidité, MDPH, recherche d’emploi, retraite : touchez votre situation pour voir des démarches souvent liées, résumées d’après Service-Public.gouv.fr avec la date de lecture. « Je commence cette démarche » l’ajoute à votre suivi.' },
+  { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-formulaires', titre: 'Les formulaires officiels',
+    texte: 'Les formulaires des démarches (MDPH, invalidité, retraite…) : chaque ligne ouvre la page officielle, à jour, pour le remplir, le télécharger ou l’imprimer. Ceux que remplit le médecin sont là pour information.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: '.carte-contacts', titre: 'Les contacts de mon département',
     texte: 'Choisissez votre département : votre MDPH (téléphone, adresse, fiche officielle), l’Assurance Maladie, la caisse de retraite, et l’annuaire officiel pour les autres organismes.' },
   { chapitre: 'Démarches', vue: 'demarches', cible: () => carteDe('Mes contacts à moi'), titre: 'Mes contacts à moi',

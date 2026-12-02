@@ -325,6 +325,10 @@ input:focus, textarea:focus { outline: none; border-color: var(--primaire); box-
 .etiquette.vert { background: var(--vert-clair); color: var(--vert); }
 /* Version 42 : mes démarches. */
 /* Version 43 : pistes selon la situation. */
+/* Version 45 : formulaires officiels. */
+.carte-formulaires a.ligne { text-decoration: none; color: inherit; }
+.carte-formulaires .discret { font-size: 0.86rem; }
+.carte-formulaires > .bouton { margin-top: 12px; }
 .puces-situation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
 .puce-situation { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--trait); background: var(--carte, #fff); color: var(--encre); font: inherit; cursor: pointer; }
 .puce-situation small { color: var(--encre-pale); font-size: 0.8rem; line-height: 1.2; }
