@@ -7,5 +7,5 @@
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#f)"/>
   <path d="M256 392s-124-76-124-166a71 71 0 0 1 124-43 71 71 0 0 1 124 43c0 90-124 166-124 166Z" fill="#fff"/>
-  <path d="M150 262h62l22-44 36 84 24-40h68" fill="none" stroke="#d9573d" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M150 262h62l22-44 36 84 24-40h68" fill="none" stroke="#ec487a" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
